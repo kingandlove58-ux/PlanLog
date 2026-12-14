@@ -1,0 +1,566 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "DearFromsol";
+  src: url("https://cdn.jsdelivr.net/gh/Project-Noonnu/2607161334@griun-fromsol-rg/griun-fromsol-rg/Griun_Fromsol-Rg.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --bg-paper: #F4EFE6;
+    --surface-paper: #FBF8F2;
+    --surface-muted: #EAE3D5;
+    --surface-ink: #1E1D1B;
+    --ink-primary: #1E1D1B;
+    --ink-secondary: #5E584F;
+    --ink-muted: #877F73;
+    --accent-pink: #D9467E;
+    --accent-pink-bright: #EC5A92;
+    --accent-pink-soft: #F9E2EC;
+    --accent-green: #3D7051;
+    --accent-green-soft: #E3EDE6;
+    --border-warm: #DED6C6;
+  }
+
+  body {
+    font-family: "DearFromsol", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-style: normal;
+    background-color: #F4EFE6;
+    color: #1E1D1B;
+    letter-spacing: 0.01em;
+    background-image:
+      radial-gradient(rgba(30, 29, 27, 0.04) 1px, transparent 0),
+      radial-gradient(rgba(61, 112, 81, 0.03) 1px, transparent 0);
+    background-size: 24px 24px;
+    background-position: 0 0, 12px 12px;
+  }
+
+  input,
+  button,
+  select,
+  textarea {
+    font-family: inherit;
+    font-style: normal;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+}
+
+.font-display {
+  font-family: "DearFromsol", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-style: normal;
+}
+
+.font-mono-num {
+  font-family: "DearFromsol", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.brand-wordmark {
+  font-family: "DearFromsol", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-style: normal;
+  font-weight: 700;
+  color: #EC5A92;
+  text-shadow: 2px 2px 0px #3D7051;
+  letter-spacing: -0.01em;
+}
+
+.paper-card {
+  background-color: #FBF8F2;
+  border: 1.5px solid #DED6C6;
+  border-radius: 24px;
+  box-shadow: 0 6px 24px rgba(30, 29, 27, 0.045);
+}
+
+.paper-card-soft {
+  background-color: #EFE8DA;
+  border: 1.5px solid #D9CFC0;
+  border-radius: 22px;
+}
+
+.ink-contour-card {
+  background-color: #1E1D1B;
+  color: #FBF8F2;
+  border: 1.5px solid #2E2C29;
+  border-radius: 24px;
+  box-shadow: 0 12px 28px rgba(30, 29, 27, 0.14);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='280' viewBox='0 0 600 280' fill='none'%3E%3Cpath d='M-40 210C60 150 150 250 260 175C370 100 470 210 640 120' stroke='rgba(255,255,255,0.06)' stroke-width='1.2'/%3E%3Cpath d='M-40 175C70 115 160 215 270 140C380 65 480 175 640 85' stroke='rgba(255,255,255,0.05)' stroke-width='1.2'/%3E%3Cpath d='M-40 140C80 80 170 180 280 105C390 30 490 140 640 50' stroke='rgba(255,255,255,0.045)' stroke-width='1.2'/%3E%3Cpath d='M-40 245C50 185 140 285 250 210C360 135 460 245 640 155' stroke='rgba(236,90,146,0.09)' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: center;
+}
+
+.tactile-btn {
+  border-radius: 14px;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease, box-shadow 140ms ease;
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-ink {
+  background-color: #1E1D1B;
+  color: #FBF8F2;
+  border: 1.5px solid #1E1D1B;
+  border-radius: 14px;
+}
+
+.btn-ink:hover:not(:disabled) {
+  background-color: #32302D;
+}
+
+.btn-pink {
+  background-color: #D9467E;
+  color: #FFFFFF;
+  border: 1.5px solid #C6386F;
+  border-radius: 14px;
+}
+
+.btn-pink:hover:not(:disabled) {
+  background-color: #C6386F;
+}
+
+.btn-paper {
+  background-color: #FBF8F2;
+  color: #1E1D1B;
+  border: 1.5px solid #D6CCBA;
+  border-radius: 14px;
+}
+
+.btn-paper:hover:not(:disabled) {
+  background-color: #F2ECE0;
+  border-color: #B8AD9B;
+}
+
+.btn-dark-surface {
+  background-color: #2B2926;
+  color: #FBF8F2;
+  border: 1.5px solid #423E3A;
+  border-radius: 14px;
+}
+
+.btn-dark-surface:hover:not(:disabled) {
+  background-color: #383531;
+  border-color: #5A554E;
+}
+
+/* Odometer Rolling Number */
+.odo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 1.32em;
+  padding: 0 0.08em;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  vertical-align: middle;
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+
+.odo-col {
+  position: relative;
+  display: block;
+  height: 1em;
+  flex: none;
+  will-change: transform, width;
+}
+
+.odo-dg {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 1em;
+  line-height: 1;
+  will-change: transform, opacity;
+}
+
+.odo-sep,
+.odo-pre,
+.odo-suf {
+  display: block;
+  flex: none;
+  line-height: 1;
+  text-align: center;
+  overflow: hidden;
+}
+
+.odo-pre {
+  opacity: 0.75;
+  margin-right: 0.04em;
+}
+
+.odo-suf {
+  font-size: 0.72em;
+  margin-left: 0.12em;
+  opacity: 0.88;
+}
+
+.odo-probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* Goo Menu (+) */
+.goo-root {
+  position: relative;
+  width: 340px;
+  height: 240px;
+}
+
+.goo-root-inline {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+}
+
+.goo-layer,
+.goo-ui {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.goo-ui {
+  pointer-events: none;
+}
+
+.goo-blob {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  background: #3D7051;
+  will-change: transform;
+}
+
+.goo-blob-main {
+  background: #D9467E;
+}
+
+.goo-blob-main-inline {
+  border-radius: 14px;
+  background: #D9467E;
+}
+
+.goo-gbtn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  background: none;
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  touch-action: none;
+}
+
+.goo-gbtn.goo-main {
+  color: #FFFFFF;
+  height: 62px;
+  overflow: hidden;
+}
+
+.goo-gbtn.goo-main-inline {
+  color: #FFFFFF;
+  height: 44px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.goo-gbtn svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.goo-bub {
+  width: 48px;
+  height: 48px;
+}
+
+.goo-bub svg {
+  width: 20px;
+  height: 20px;
+}
+
+.goo-plus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  display: grid;
+  place-items: center;
+  transition: opacity 0.2s;
+}
+
+.goo-main.toasting .goo-plus {
+  opacity: 0;
+}
+
+.goo-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(6px);
+  transition: opacity 0.15s, filter 0.15s, transform 0.2s;
+}
+
+.goo-toast svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.goo-main.toasting .goo-toast {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition: opacity 0.35s 0.08s, filter 0.35s 0.08s, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s;
+}
+
+.goo-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translate(-50%, 4px) scale(0.9);
+  background: #1E1D1B;
+  border: 1px solid #3D3A35;
+  border-radius: 10px;
+  color: #FBF8F2;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.goo-gbtn.hover .goo-tip {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+/* Pagination Dots Viewer */
+.pgd-pager {
+  position: relative;
+}
+
+.pgd-view {
+  height: 216px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.pgd-strip {
+  display: flex;
+  height: 100%;
+  will-change: transform;
+}
+
+.pgd-slide {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 100%;
+  background: #EAE3D5;
+}
+
+.pgd-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 45%;
+  background: linear-gradient(to top, rgba(30, 29, 27, 0.72), rgba(30, 29, 27, 0));
+  pointer-events: none;
+}
+
+.pgd-caption {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pgd-dots {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 12px;
+  height: 20px;
+  align-items: center;
+}
+
+.pgd-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(135, 127, 115, 0.35);
+  cursor: pointer;
+}
+
+.pgd-dots-dark button {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.pgd-act {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  height: 8px;
+  border-radius: 4px;
+  background: #D9467E;
+  will-change: transform, width;
+  pointer-events: none;
+}
+
+/* Spring Copy Button */
+.spring-cp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.spring-cp-ic {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.spring-cp-svg {
+  position: absolute;
+  inset: 0;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  will-change: transform, opacity;
+}
+
+.spring-cp-ok {
+  stroke-width: 2.5;
+}
+
+.spring-cp-roll {
+  position: relative;
+  height: 20px;
+  overflow: hidden;
+  display: inline-block;
+  text-align: left;
+}
+
+.spring-cp-w {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+.spring-cp-label {
+  display: block;
+  height: 20px;
+  line-height: 20px;
+  white-space: nowrap;
+  width: max-content;
+}
+
+/* Spring Budget Range Slider */
+.rng-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  padding: 0;
+  border: 2.5px solid #FBF8F2;
+  border-radius: 50%;
+  background: #D9467E;
+  box-shadow: 0 2px 8px rgba(30, 29, 27, 0.25);
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+}
+
+.rng-thumb:active {
+  cursor: grabbing;
+}
+
+.rng-tip {
+  position: absolute;
+  left: 0;
+  bottom: 32px;
+  padding: 4px 10px;
+  background: #1E1D1B;
+  color: #FBF8F2;
+  border: 1px solid #3D3A35;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.rng-tip-merged {
+  background: #3D7051;
+  color: #FFFFFF;
+  border-color: #2F5940;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile-btn,
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

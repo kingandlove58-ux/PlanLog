@@ -1,0 +1,6 @@
+{
+  "name": "QUEST PLANNER",
+  "description": "제미나이(Gemini) AI 기반 레트로 아케이드 RPG 약속 동선·예산 시뮬레이터",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
