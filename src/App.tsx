@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   User,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
 } from "firebase/auth";
 import { TopHeader } from "./components/TopHeader";
@@ -11,7 +13,7 @@ import { QuestTimeline } from "./components/QuestTimeline";
 import { GuildReceipt } from "./components/GuildReceipt";
 import { MyPageView } from "./components/MyPageView";
 import { INITIAL_SAMPLE_QUEST } from "./constants/questPresets";
-import { auth, googleProvider } from "./lib/firebase";
+import { FIREBASE_PROJECT_ID, auth, googleProvider } from "./lib/firebase";
 import {
   ensureUserProfile,
   resetProfileCache,
@@ -63,6 +65,55 @@ function loadInitialPlan(): QuestPlan {
   return INITIAL_SAMPLE_QUEST;
 }
 
+function formatGoogleAuthError(err: unknown): string | null {
+  const code =
+    typeof err === "object" && err !== null && "code" in err
+      ? String((err as { code?: unknown }).code ?? "")
+      : "";
+  const msg = err instanceof Error ? err.message : String(err);
+
+  if (
+    code === "auth/popup-closed-by-user" ||
+    code === "auth/cancelled-popup-request" ||
+    msg.includes("popup-closed-by-user") ||
+    msg.includes("cancelled-popup-request")
+  ) {
+    return null;
+  }
+
+  if (
+    code === "auth/unauthorized-domain" ||
+    msg.includes("unauthorized-domain")
+  ) {
+    const host =
+      typeof window !== "undefined" && window.location.hostname
+        ? window.location.hostname
+        : "배포 도메인";
+    return `현재 도메인(${host})이 Firebase 승인된 도메인에 등록되지 않았습니다. Firebase 콘솔(${FIREBASE_PROJECT_ID})의 Authentication → 설정 → 승인된 도메인에 "${host}"을 추가해 주세요.`;
+  }
+
+  if (code === "auth/popup-blocked" || msg.includes("popup-blocked")) {
+    return "브라우저에서 로그인 팝업이 차단되었습니다. 팝업을 허용한 뒤 다시 시도해 주세요.";
+  }
+
+  if (
+    code === "auth/operation-not-supported-in-this-environment" ||
+    msg.includes("operation-not-supported-in-this-environment")
+  ) {
+    return "현재 브라우저 환경(인앱 브라우저 등)에서는 구글 로그인이 제한됩니다. Chrome 또는 Safari에서 열어주세요.";
+  }
+
+  if (
+    code === "auth/network-request-failed" ||
+    msg.includes("network-request-failed")
+  ) {
+    return "네트워크 오류로 로그인하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.";
+  }
+
+  const label = code || "unknown";
+  return `구글 로그인 중 문제가 발생했습니다 (${label}). 잠시 후 다시 시도해 주세요.`;
+}
+
 export default function App() {
   const [plan, setPlan] = useState<QuestPlan>(loadInitialPlan);
   const [paymentMode, setPaymentMode] = useState<PaymentDisplayMode>("per_person");
@@ -80,7 +131,9 @@ export default function App() {
   const [activeSavedPlanId, setActiveSavedPlanId] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      if (!active) return;
       setUser(nextUser);
       setAuthReady(true);
       setAuthError(null);
@@ -92,7 +145,20 @@ export default function App() {
         setActiveSavedPlanId(null);
       }
     });
-    return unsubscribe;
+
+    void getRedirectResult(auth).catch((err) => {
+      if (!active) return;
+      const formatted = formatGoogleAuthError(err);
+      if (formatted) {
+        setIsMyPageOpen(true);
+        setAuthError(formatted);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -397,16 +463,34 @@ export default function App() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      const code =
+        typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code?: unknown }).code ?? "")
+          : "";
       const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes("popup-blocked")) {
-        setAuthError(
-          "브라우저에서 로그인 팝업이 차단되었습니다. 팝업을 허용한 뒤 다시 시도해 주세요."
-        );
-      } else if (
-        !msg.includes("popup-closed-by-user") &&
-        !msg.includes("cancelled-popup-request")
+      const isTopWindow =
+        typeof window !== "undefined" && window.self === window.top;
+
+      if (
+        isTopWindow &&
+        (code === "auth/popup-blocked" ||
+          msg.includes("popup-blocked") ||
+          code === "auth/operation-not-supported-in-this-environment" ||
+          msg.includes("operation-not-supported-in-this-environment"))
       ) {
-        setAuthError("구글 로그인 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          const formattedRedirect = formatGoogleAuthError(redirectErr);
+          if (formattedRedirect) setAuthError(formattedRedirect);
+          return;
+        }
+      }
+
+      const formatted = formatGoogleAuthError(err);
+      if (formatted) {
+        setAuthError(formatted);
       }
     } finally {
       setIsSigningIn(false);

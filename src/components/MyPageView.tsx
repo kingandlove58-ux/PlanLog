@@ -41,6 +41,7 @@ import {
   renameMeetingFolder,
   saveNewPlanToFolder,
 } from "../services/planStorageService";
+import { FIREBASE_PROJECT_ID } from "../lib/firebase";
 import { PersonLineIcon } from "./PersonLineIcon";
 
 interface MyPageViewProps {
@@ -410,9 +411,19 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
           </div>
 
           {authError && (
-            <p className="text-xs text-[#F9E2EC] bg-[#C6386F]/25 border border-[#EC5A92]/50 rounded-xl px-3.5 py-2.5">
-              {toFriendlyErrorMessage(authError, "로그인 처리 중 오류가 발생했습니다.")}
-            </p>
+            <div className="text-xs text-[#F9E2EC] bg-[#C6386F]/25 border border-[#EC5A92]/50 rounded-xl px-3.5 py-2.5 space-y-2 text-left">
+              <p>{toFriendlyErrorMessage(authError, "로그인 처리 중 오류가 발생했습니다.")}</p>
+              {authError.includes("승인된 도메인") && (
+                <a
+                  href={`https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/settings`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold underline text-[#FBF8F2] hover:text-[#EC5A92]"
+                >
+                  Firebase 승인된 도메인 설정 열기 →
+                </a>
+              )}
+            </div>
           )}
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
