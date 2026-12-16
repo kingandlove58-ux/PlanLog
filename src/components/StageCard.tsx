@@ -877,12 +877,25 @@ export const StageCard: React.FC<StageCardProps> = ({
           </div>
         </div>
 
-        {/* Clickable Per-Member Amount Chips (only added members can be renamed inline) */}
-        {isCustomSplit && participatingMembers.length > 0 && (
+        {/* Clickable Per-Member Amount Chips (custom split) or Added-Member Name Chips (equal split) */}
+        {(isCustomSplit
+          ? participatingMembers.length > 0
+          : participatingMembers.length > basePartySize) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {!isCustomSplit && (
+              <span
+                className={`text-[11px] font-medium mr-0.5 ${
+                  isFocused ? "text-[#B8B0A4]" : "text-[#6E685F]"
+                }`}
+              >
+                추가 인원:
+              </span>
+            )}
             {participatingMembers.map((name, idx) => {
               const isSelected = idx === safeSelectedMemberIdx;
               const isAddedMember = idx >= basePartySize;
+              if (!isCustomSplit && !isAddedMember) return null;
+
               const isEditingName = isAddedMember && editingMemberIdx === idx;
               const amt = memberAmounts[idx] ?? 0;
 
@@ -961,7 +974,7 @@ export const StageCard: React.FC<StageCardProps> = ({
                 <div
                   key={idx}
                   className={`inline-flex items-center rounded-xl text-[11px] font-medium border transition-colors whitespace-nowrap ${
-                    isSelected
+                    isCustomSplit && isSelected
                       ? isFocused
                         ? "border-[#EC5A92] bg-[#EC5A92]/20 text-[#F472A6]"
                         : "border-[#D9467E] bg-[#F9E2EC] text-[#A9285B]"
@@ -974,24 +987,30 @@ export const StageCard: React.FC<StageCardProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedMemberIdx(idx);
-                      setIsEditingPrice(false);
+                      if (isCustomSplit) {
+                        setSelectedMemberIdx(idx);
+                        setIsEditingPrice(false);
+                      } else {
+                        setEditingMemberIdx(idx);
+                      }
                     }}
                     onDoubleClick={(e) => {
                       e.stopPropagation();
-                      setSelectedMemberIdx(idx);
+                      if (isCustomSplit) setSelectedMemberIdx(idx);
                       setEditingMemberIdx(idx);
                     }}
                     className="pl-2.5 pr-1.5 py-1 cursor-pointer"
                   >
-                    {name} · {formatKRW(amt)}
+                    {isCustomSplit ? `${name} · ${formatKRW(amt)}` : name}
                   </button>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedMemberIdx(idx);
-                      setIsEditingPrice(false);
+                      if (isCustomSplit) {
+                        setSelectedMemberIdx(idx);
+                        setIsEditingPrice(false);
+                      }
                       setEditingMemberIdx(idx);
                     }}
                     aria-label={`${name} 이름 수정`}

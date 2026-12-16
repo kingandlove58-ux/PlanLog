@@ -303,35 +303,6 @@ export default function App() {
     });
   };
 
-  const handleAddExtraMember = () => {
-    setPlan((prev) => {
-      const currentMax = Math.max(
-        prev.partySize,
-        ...prev.stages.map((s) => Math.max(s.participants, (s.paidByMemberIndex ?? 0) + 1)),
-        Array.isArray(prev.memberNames) ? prev.memberNames.length : 0
-      );
-      if (currentMax >= 30) return prev;
-      const prevNames = Array.isArray(prev.memberNames) ? prev.memberNames : [];
-      const next = Array.from({ length: currentMax + 1 }, (_, idx) =>
-        typeof prevNames[idx] === "string" ? prevNames[idx] : ""
-      );
-      return { ...prev, memberNames: next };
-    });
-  };
-
-  const handleRemoveExtraMember = (index: number) => {
-    setPlan((prev) => {
-      const reqSlots = Math.max(
-        prev.partySize,
-        ...prev.stages.map((s) => Math.max(s.participants, (s.paidByMemberIndex ?? 0) + 1))
-      );
-      const prevNames = Array.isArray(prev.memberNames) ? prev.memberNames : [];
-      if (index < reqSlots || index >= prevNames.length) return prev;
-      const next = prevNames.filter((_, idx) => idx !== index);
-      return { ...prev, memberNames: next };
-    });
-  };
-
   const handleMoveStage = (index: number, direction: -1 | 1) => {
     const targetIndex = index + direction;
     if (targetIndex < 0 || targetIndex >= plan.stages.length) return;
@@ -515,12 +486,9 @@ export default function App() {
                 setPlan((prev) => ({ ...prev, questTitle }))
               }
               partySize={plan.partySize}
-              requiredMemberSlots={requiredMemberSlots}
               memberNames={rawMemberNames}
               onChangePartySize={handleChangePartySize}
               onUpdateMemberName={handleUpdateMemberName}
-              onAddExtraMember={handleAddExtraMember}
-              onRemoveExtraMember={handleRemoveExtraMember}
               hasMixedHeadcount={hasMixedHeadcount}
               onSyncAllParticipants={handleSyncAllParticipants}
               paymentMode={paymentMode}

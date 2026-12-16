@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ShieldAlert, CheckCircle2, Users, ChevronDown, UserPlus, X } from "lucide-react";
+import { ShieldAlert, CheckCircle2, Users, ChevronDown } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { PaymentDisplayMode } from "../types/quest";
 import { formatKRW } from "../utils/questUtils";
@@ -11,12 +11,9 @@ interface QuestStatusHudProps {
   questTitle: string;
   onChangeTitle: (title: string) => void;
   partySize: number;
-  requiredMemberSlots: number;
   memberNames: string[];
   onChangePartySize: (next: number) => void;
   onUpdateMemberName: (index: number, name: string) => void;
-  onAddExtraMember: () => void;
-  onRemoveExtraMember: (index: number) => void;
   hasMixedHeadcount: boolean;
   onSyncAllParticipants: () => void;
   paymentMode: PaymentDisplayMode;
@@ -32,12 +29,9 @@ export const QuestStatusHud: React.FC<QuestStatusHudProps> = ({
   questTitle,
   onChangeTitle,
   partySize,
-  requiredMemberSlots,
   memberNames,
   onChangePartySize,
   onUpdateMemberName,
-  onAddExtraMember,
-  onRemoveExtraMember,
   hasMixedHeadcount,
   onSyncAllParticipants,
   paymentMode,
@@ -63,11 +57,10 @@ export const QuestStatusHud: React.FC<QuestStatusHudProps> = ({
   const isInRange = hasBudget && !isOverBudget && !isBelowMin;
 
   const baseMembers = memberNames.slice(0, partySize);
-  const extraMembers = memberNames.slice(partySize);
   const heroAmount =
     paymentMode === "per_person" ? currentPerPersonTotal : currentGrandTotal;
 
-  const typedMembers = memberNames
+  const typedMembers = baseMembers
     .map((m) => (m ? m.trim() : ""))
     .filter(Boolean);
   const memberPreview = typedMembers.slice(0, 4).join(", ");
@@ -160,10 +153,7 @@ export const QuestStatusHud: React.FC<QuestStatusHudProps> = ({
                   isMembersOpen ? "text-[#EC5A92]" : "text-[#3D7051]"
                 }`}
               />
-              <span>
-                참여 인원 입력 ({partySize}명
-                {extraMembers.length > 0 ? ` + 중간 합류 ${extraMembers.length}명` : ""})
-              </span>
+              <span>참여 인원 입력 ({partySize}명)</span>
               {!isMembersOpen && memberPreview && (
                 <span className="hidden sm:inline font-normal text-[#6E685F] truncate max-w-[240px]">
                   · {memberPreview}
@@ -213,68 +203,6 @@ export const QuestStatusHud: React.FC<QuestStatusHudProps> = ({
                       />
                     </div>
                   ))}
-                </div>
-
-                {/* Mid-Course Joining Members (Step 2~10 추가 합류 인원) */}
-                <div className="pt-3 border-t border-[#DED6C6] space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[#1E1D1B]">
-                        중간 합류 인원 ({extraMembers.length}명)
-                      </span>
-                      <span className="text-[11px] text-[#6E685F]">
-                        스텝 2~10에서 인원이 늘어날 때 이름도 함께 표시됩니다
-                      </span>
-                    </div>
-                    {memberNames.length < 30 && (
-                      <button
-                        type="button"
-                        onClick={onAddExtraMember}
-                        className="tactile-btn btn-paper px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                      >
-                        <UserPlus className="w-3.5 h-3.5 text-[#D9467E]" />
-                        <span>중간 합류 인원 추가</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {extraMembers.length > 0 && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
-                      {extraMembers.map((name, extraIdx) => {
-                        const actualIdx = partySize + extraIdx;
-                        const canRemove = actualIdx >= requiredMemberSlots;
-                        return (
-                          <div
-                            key={actualIdx}
-                            className="flex items-center gap-1.5 bg-[#FBF8F2] border border-[#D9467E]/40 focus-within:border-[#D9467E] rounded-xl px-3 py-2 transition-colors"
-                          >
-                            <span className="font-mono-num text-[11px] font-bold text-[#D9467E] shrink-0">
-                              {String(actualIdx + 1).padStart(2, "0")}
-                            </span>
-                            <input
-                              type="text"
-                              value={name}
-                              maxLength={12}
-                              onChange={(e) => onUpdateMemberName(actualIdx, e.target.value)}
-                              aria-label={`중간 합류 인원 ${actualIdx + 1} 이름`}
-                              placeholder={`멤버 ${actualIdx + 1}`}
-                              className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#1E1D1B] outline-none placeholder:text-[#877F73] min-w-0"
-                            />
-                            {canRemove && (
-                              <button
-                                type="button"
-                                onClick={() => onRemoveExtraMember(actualIdx)}
-                                aria-label={`중간 합류 인원 ${actualIdx + 1} 슬롯 삭제`}
-                                className="text-[#877F73] hover:text-[#C6386F] shrink-0 cursor-pointer"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
