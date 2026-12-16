@@ -3,6 +3,7 @@ import { User } from "firebase/auth";
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   Download,
   Folder,
@@ -43,6 +44,7 @@ import {
 } from "../services/planStorageService";
 import { FIREBASE_PROJECT_ID } from "../lib/firebase";
 import { PersonLineIcon } from "./PersonLineIcon";
+import { ReceiptPreviewModal } from "./ReceiptPreviewModal";
 
 interface MyPageViewProps {
   user: User | null;
@@ -60,6 +62,7 @@ interface MyPageViewProps {
   folders: MeetingFolder[];
   plans: SavedPlanRecord[];
   onLoadSavedPlan: (record: SavedPlanRecord) => void;
+  onOpenGuide: () => void;
 }
 
 function toFriendlyErrorMessage(err: unknown, fallback: string): string {
@@ -106,6 +109,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
   folders,
   plans,
   onLoadSavedPlan,
+  onOpenGuide,
 }) => {
   const [selectedFolderId, setSelectedFolderId] = useState<string>("all");
   const [saveTargetFolderId, setSaveTargetFolderId] = useState<string>("");
@@ -123,6 +127,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
     null
   );
   const [copiedPlanId, setCopiedPlanId] = useState<string | null>(null);
+  const [previewReceiptUrl, setPreviewReceiptUrl] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -1023,12 +1028,21 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  downloadGuildReceiptPng(
+                                onClick={() => {
+                                  const res = downloadGuildReceiptPng(
                                     planObj,
                                     record.paymentMode
-                                  )
-                                }
+                                  );
+                                  if (!res.ok) {
+                                    setErrorMessage("영수증 이미지 생성에 실패했습니다.");
+                                    return;
+                                  }
+                                  if (res.method === "preview" && res.dataUrl) {
+                                    setPreviewReceiptUrl(res.dataUrl);
+                                  } else {
+                                    setStatusMessage("영수증 이미지를 저장했습니다.");
+                                  }
+                                }}
                                 className="tactile-btn btn-ink px-3 h-8 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                               >
                                 <Download className="w-3 h-3 text-[#EC5A92]" />
@@ -1129,6 +1143,41 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
           </div>
         </div>
       )}
+
+      {authReady && (
+        <div
+          className={`paper-card p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            !user ? "max-w-xl mx-auto" : ""
+          }`}
+        >
+          <div className="space-y-1 min-w-0">
+            <span className="font-mono-num text-[11px] uppercase tracking-[0.14em] text-[#3D7051] font-semibold block">
+              HOW TO USE
+            </span>
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[#1E1D1B]">
+              PlanLog 이용 방법
+            </h2>
+            <p className="text-xs sm:text-sm text-[#5E584F] leading-relaxed">
+              모임 제목·인원 설정부터 장소 동선, 1/N·각자 입력 정산, 파일 저장까지
+              사용 설명서를 언제든 다시 확인할 수 있어요.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="tactile-btn btn-paper px-4 h-11 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4 text-[#D9467E]" />
+            <span>이용 방법 다시 보기</span>
+          </button>
+        </div>
+      )}
+
+      <ReceiptPreviewModal
+        imageUrl={previewReceiptUrl}
+        onClose={() => setPreviewReceiptUrl(null)}
+      />
     </section>
   );
 };

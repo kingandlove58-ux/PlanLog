@@ -397,151 +397,306 @@ export function formatKakaoNotice(plan: QuestPlan, shareUrl: string): string {
     .join("\n");
 }
 
+export interface ReceiptImageResult {
+  ok: boolean;
+  dataUrl?: string;
+  method?: "download" | "share" | "preview";
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number
+): void {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(",");
+  const mimeMatch = parts[0]?.match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/png";
+  const binary = atob(parts[1] || "");
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = filename;
+  link.rel = "noopener";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  window.setTimeout(() => {
+    link.remove();
+    URL.revokeObjectURL(blobUrl);
+  }, 30000);
+}
+
+export function saveReceiptDataUrl(
+  dataUrl: string,
+  filename = `planlog-receipt-${Date.now()}.png`
+): boolean {
+  try {
+    const blob = dataUrlToBlob(dataUrl);
+    triggerBlobDownload(blob, filename);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function shareReceiptDataUrl(
+  dataUrl: string,
+  title = "모임 정산 영수증"
+): Promise<"shared" | "unsupported" | "cancelled" | "failed"> {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.share !== "function" ||
+    typeof File === "undefined"
+  ) {
+    return "unsupported";
+  }
+  try {
+    const blob = dataUrlToBlob(dataUrl);
+    const file = new File([blob], `planlog-receipt-${Date.now()}.png`, {
+      type: "image/png",
+    });
+    if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+      return "unsupported";
+    }
+    await navigator.share({
+      files: [file],
+      title,
+    });
+    return "shared";
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      return "cancelled";
+    }
+    return "failed";
+  }
+}
+
 export function downloadGuildReceiptPng(
   plan: QuestPlan,
   paymentMode: PaymentDisplayMode
-): void {
-  const width = 760;
-  const lineHeight = 58;
-  const { memberNames, transfers } = computeSettlementTransfers(plan);
-  const transferHeight = transfers.length > 0 ? 74 + transfers.length * 32 : 0;
-  const height = 290 + plan.stages.length * lineHeight + transferHeight;
+): ReceiptImageResult {
+  try {
+    const stages = Array.isArray(plan.stages) ? plan.stages : [];
+    const width = 760;
+    const lineHeight = 58;
+    const { memberNames, transfers } = computeSettlementTransfers(plan);
+    const transferHeight = transfers.length > 0 ? 74 + transfers.length * 32 : 0;
+    const height = 290 + stages.length * lineHeight + transferHeight;
 
-  const canvas = document.createElement("canvas");
-  const scale = 2;
-  canvas.width = width * scale;
-  canvas.height = height * scale;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+    const canvas = document.createElement("canvas");
+    const maxPixels = 12_000_000;
+    const scale = width * 2 * (height * 2) > maxPixels || height * 2 > 16000 ? 1 : 2;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return { ok: false };
 
-  ctx.scale(scale, scale);
+    const fontStack =
+      '"DearFromsol", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
 
-  // Warm Cream Paper Backdrop
-  ctx.fillStyle = "#F4EFE6";
-  ctx.fillRect(0, 0, width, height);
+    ctx.scale(scale, scale);
 
-  // Outer Warm Paper Rounded Card
-  ctx.fillStyle = "#FBF8F2";
-  ctx.beginPath();
-  ctx.roundRect(24, 24, width - 48, height - 48, 24);
-  ctx.fill();
-  ctx.strokeStyle = "#DED6C6";
-  ctx.lineWidth = 2;
-  ctx.stroke();
+    // Warm Cream Paper Backdrop
+    ctx.fillStyle = "#F4EFE6";
+    ctx.fillRect(0, 0, width, height);
 
-  // Header
-  ctx.fillStyle = "#3D7051";
-  ctx.font = "bold 14px DearFromsol, sans-serif";
-  ctx.fillText("PLANLOG // SPLIT SUMMARY", 52, 68);
+    // Outer Warm Paper Rounded Card
+    ctx.fillStyle = "#FBF8F2";
+    drawRoundedRect(ctx, 24, 24, width - 48, height - 48, 24);
+    ctx.fill();
+    ctx.strokeStyle = "#DED6C6";
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  ctx.fillStyle = "#1E1D1B";
-  ctx.font = "bold 26px DearFromsol, sans-serif";
-  ctx.fillText((plan.questTitle.trim() || "모임 정산 영수증").slice(0, 28), 52, 106);
+    // Header
+    ctx.fillStyle = "#3D7051";
+    ctx.font = `bold 14px ${fontStack}`;
+    ctx.fillText("PLANLOG // SPLIT SUMMARY", 52, 68);
 
-  ctx.fillStyle = "#5E584F";
-  ctx.font = "15px DearFromsol, sans-serif";
-  ctx.fillText(
-    `${plan.stages.length}개 코스 · 기본 인원 ${plan.partySize}명 · ${
-      paymentMode === "per_person" ? "1인당(1/N) 기준" : "전체 합산 기준"
-    }`,
-    52,
-    134
-  );
-
-  // Dashed divider
-  ctx.strokeStyle = "#D6CCBA";
-  ctx.setLineDash([6, 6]);
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(52, 156);
-  ctx.lineTo(width - 52, 156);
-  ctx.stroke();
-
-  // Stage rows
-  let y = 198;
-  plan.stages.forEach((stage, idx) => {
-    const num = String(idx + 1).padStart(2, "0");
-    const payer = memberNames[stage.paidByMemberIndex ?? 0] || "총무(나)";
-    const stageTotal = getStageTotal(stage);
-    const avgPerPerson = getStageAveragePerPerson(stage);
-    const amount = paymentMode === "per_person" ? avgPerPerson : stageTotal;
-
-    ctx.fillStyle = "#D9467E";
-    ctx.font = "bold 13px DearFromsol, sans-serif";
-    ctx.fillText(`STEP ${num}`, 52, y);
-
+    const safeTitle = ((plan.questTitle || "").trim() || "모임 정산 영수증").slice(0, 28);
     ctx.fillStyle = "#1E1D1B";
-    ctx.font = "bold 18px DearFromsol, sans-serif";
-    ctx.fillText((stage.placeName.trim() || `장소 ${idx + 1}`).slice(0, 22), 140, y);
+    ctx.font = `bold 26px ${fontStack}`;
+    ctx.fillText(safeTitle, 52, 106);
 
-    ctx.fillStyle = "#6E685F";
-    ctx.font = "13px DearFromsol, sans-serif";
+    ctx.fillStyle = "#5E584F";
+    ctx.font = `15px ${fontStack}`;
     ctx.fillText(
-      `${stage.participants}명 · ${stage.splitMode === "custom" ? "각자 입력" : "1/N"} · 결제: ${payer}`,
-      140,
-      y + 20
+      `${stages.length}개 코스 · 기본 인원 ${plan.partySize}명 · ${
+        paymentMode === "per_person" ? "1인당(1/N) 기준" : "전체 합산 기준"
+      }`,
+      52,
+      134
     );
 
-    ctx.fillStyle = "#1E1D1B";
-    ctx.font = "bold 18px DearFromsol, sans-serif";
+    // Dashed divider
+    ctx.strokeStyle = "#D6CCBA";
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(52, 156);
+    ctx.lineTo(width - 52, 156);
+    ctx.stroke();
+
+    // Stage rows
+    let y = 198;
+    stages.forEach((stage, idx) => {
+      const num = String(idx + 1).padStart(2, "0");
+      const payer = memberNames[stage.paidByMemberIndex ?? 0] || "총무(나)";
+      const stageTotal = getStageTotal(stage);
+      const avgPerPerson = getStageAveragePerPerson(stage);
+      const amount = paymentMode === "per_person" ? avgPerPerson : stageTotal;
+      const participants = Math.max(1, Number(stage.participants) || 1);
+
+      ctx.fillStyle = "#D9467E";
+      ctx.font = `bold 13px ${fontStack}`;
+      ctx.fillText(`STEP ${num}`, 52, y);
+
+      ctx.fillStyle = "#1E1D1B";
+      ctx.font = `bold 18px ${fontStack}`;
+      ctx.fillText(((stage.placeName || "").trim() || `장소 ${idx + 1}`).slice(0, 22), 140, y);
+
+      ctx.fillStyle = "#6E685F";
+      ctx.font = `13px ${fontStack}`;
+      ctx.fillText(
+        `${participants}명 · ${stage.splitMode === "custom" ? "각자 입력" : "1/N"} · 결제: ${payer}`,
+        140,
+        y + 20
+      );
+
+      ctx.fillStyle = "#1E1D1B";
+      ctx.font = `bold 18px ${fontStack}`;
+      ctx.textAlign = "right";
+      ctx.fillText(formatKRW(amount), width - 52, y + 4);
+      ctx.textAlign = "left";
+
+      y += lineHeight;
+    });
+
+    // Totals divider
+    ctx.beginPath();
+    ctx.moveTo(52, y + 4);
+    ctx.lineTo(width - 52, y + 4);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const grandTotal = stages.reduce((acc, s) => acc + getStageTotal(s), 0);
+    const fullCoursePerPerson = Math.round(grandTotal / Math.max(1, plan.partySize));
+
+    y += 42;
+    ctx.fillStyle = "#5E584F";
+    ctx.font = `bold 16px ${fontStack}`;
+    ctx.fillText("풀코스 완주 1인 예상", 52, y);
+    ctx.fillStyle = "#D9467E";
+    ctx.font = `bold 24px ${fontStack}`;
     ctx.textAlign = "right";
-    ctx.fillText(formatKRW(amount), width - 52, y + 4);
+    ctx.fillText(formatKRW(fullCoursePerPerson), width - 52, y);
     ctx.textAlign = "left";
 
-    y += lineHeight;
-  });
+    y += 34;
+    ctx.fillStyle = "#6E685F";
+    ctx.font = `15px ${fontStack}`;
+    ctx.fillText("전체 모임 합산 결제", 52, y);
+    ctx.fillStyle = "#1E1D1B";
+    ctx.font = `bold 18px ${fontStack}`;
+    ctx.textAlign = "right";
+    ctx.fillText(formatKRW(grandTotal), width - 52, y);
+    ctx.textAlign = "left";
 
-  // Totals divider
-  ctx.beginPath();
-  ctx.moveTo(52, y + 4);
-  ctx.lineTo(width - 52, y + 4);
-  ctx.stroke();
-  ctx.setLineDash([]);
+    if (transfers.length > 0) {
+      y += 42;
+      ctx.fillStyle = "#3D7051";
+      ctx.font = `bold 14px ${fontStack}`;
+      ctx.fillText("송금 정산 요약", 52, y);
+      y += 26;
+      transfers.forEach((t) => {
+        ctx.fillStyle = "#1E1D1B";
+        ctx.font = `14px ${fontStack}`;
+        ctx.fillText(`${t.fromName} → ${t.toName}`, 52, y);
+        ctx.fillStyle = "#D9467E";
+        ctx.font = `bold 15px ${fontStack}`;
+        ctx.textAlign = "right";
+        ctx.fillText(formatKRW(t.amount), width - 52, y);
+        ctx.textAlign = "left";
+        y += 28;
+      });
+    }
 
-  const grandTotal = plan.stages.reduce((acc, s) => acc + getStageTotal(s), 0);
-  const fullCoursePerPerson = Math.round(grandTotal / Math.max(1, plan.partySize));
+    const dataUrl = canvas.toDataURL("image/png");
+    if (!dataUrl || !dataUrl.startsWith("data:image/png")) {
+      return { ok: false };
+    }
 
-  y += 42;
-  ctx.fillStyle = "#5E584F";
-  ctx.font = "bold 16px DearFromsol, sans-serif";
-  ctx.fillText("풀코스 완주 1인 예상", 52, y);
-  ctx.fillStyle = "#D9467E";
-  ctx.font = "bold 24px DearFromsol, sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText(formatKRW(fullCoursePerPerson), width - 52, y);
-  ctx.textAlign = "left";
+    const blob = dataUrlToBlob(dataUrl);
+    const filename = `planlog-receipt-${Date.now()}.png`;
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+    const isInAppBrowser =
+      /KAKAOTALK|Instagram|NAVER|FBAN|FBAV|FB_IAB|Line|DaumApps|Whale|Everytime|Threads|Twitter|GSA|;\s*wv\)|WebView/i.test(
+        ua
+      );
+    const isIOS =
+      /iPad|iPhone|iPod/i.test(ua) ||
+      (typeof navigator !== "undefined" &&
+        navigator.platform === "MacIntel" &&
+        navigator.maxTouchPoints > 1);
+    const isMobile =
+      isIOS ||
+      /Android|webOS|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|SamsungBrowser/i.test(
+        ua
+      );
 
-  y += 34;
-  ctx.fillStyle = "#6E685F";
-  ctx.font = "15px DearFromsol, sans-serif";
-  ctx.fillText("전체 모임 합산 결제", 52, y);
-  ctx.fillStyle = "#1E1D1B";
-  ctx.font = "bold 18px DearFromsol, sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText(formatKRW(grandTotal), width - 52, y);
-  ctx.textAlign = "left";
+    if (isIOS && typeof navigator !== "undefined" && typeof File !== "undefined") {
+      try {
+        const file = new File([blob], filename, { type: "image/png" });
+        if (navigator.canShare?.({ files: [file] })) {
+          void navigator
+            .share({
+              files: [file],
+              title: safeTitle,
+            })
+            .catch(() => {
+              // User can still save from the preview sheet below
+            });
+          return { ok: true, dataUrl, method: "preview" };
+        }
+      } catch {
+        // Fall through to preview sheet
+      }
+    }
 
-  if (transfers.length > 0) {
-    y += 42;
-    ctx.fillStyle = "#3D7051";
-    ctx.font = "bold 14px DearFromsol, sans-serif";
-    ctx.fillText("송금 정산 요약", 52, y);
-    y += 26;
-    transfers.forEach((t) => {
-      ctx.fillStyle = "#1E1D1B";
-      ctx.font = "14px DearFromsol, sans-serif";
-      ctx.fillText(`${t.fromName} → ${t.toName}`, 52, y);
-      ctx.fillStyle = "#D9467E";
-      ctx.font = "bold 15px DearFromsol, sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText(formatKRW(t.amount), width - 52, y);
-      ctx.textAlign = "left";
-      y += 28;
-    });
+    if (!isInAppBrowser && !isIOS) {
+      triggerBlobDownload(blob, filename);
+    }
+
+    if (isMobile || isInAppBrowser) {
+      return { ok: true, dataUrl, method: "preview" };
+    }
+
+    return { ok: true, dataUrl, method: "download" };
+  } catch (err) {
+    console.error("Receipt PNG export failed:", err);
+    return { ok: false };
   }
-
-  const link = document.createElement("a");
-  link.download = `planlog-receipt-${Date.now()}.png`;
-  link.href = canvas.toDataURL("image/png");
-  link.click();
 }

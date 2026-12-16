@@ -12,6 +12,10 @@ import { QuestStatusHud } from "./components/QuestStatusHud";
 import { QuestTimeline } from "./components/QuestTimeline";
 import { GuildReceipt } from "./components/GuildReceipt";
 import { MyPageView } from "./components/MyPageView";
+import {
+  OnboardingGuideModal,
+  shouldShowOnboardingGuide,
+} from "./components/OnboardingGuideModal";
 import { INITIAL_SAMPLE_QUEST } from "./constants/questPresets";
 import { FIREBASE_PROJECT_ID, auth, googleProvider } from "./lib/firebase";
 import {
@@ -121,6 +125,9 @@ export default function App() {
     () => loadInitialPlan().stages[0]?.id || ""
   );
   const [isMyPageOpen, setIsMyPageOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() =>
+    shouldShowOnboardingGuide()
+  );
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -561,6 +568,7 @@ export default function App() {
             folders={folders}
             plans={savedPlans}
             onLoadSavedPlan={handleLoadSavedPlan}
+            onOpenGuide={() => setIsGuideOpen(true)}
           />
         ) : (
           <>
@@ -626,6 +634,11 @@ export default function App() {
           </>
         )}
       </main>
+
+      <OnboardingGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+      />
     </div>
   );
 }
