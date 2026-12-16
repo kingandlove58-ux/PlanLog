@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import {
   MapPin,
   ArrowUp,
@@ -424,108 +424,140 @@ export const StageCard: React.FC<StageCardProps> = ({
         </div>
       </div>
 
-      {/* Expandable Google Maps Link / Search Keyword Editor */}
-      {isEditingMapLink && (
-        <div
-          className={`mt-3 p-3.5 border rounded-2xl space-y-2.5 ${
-            isFocused
-              ? "bg-[#2A2825] border-[#EC5A92]/60"
-              : "bg-[#F4EFE6] border-[#D9467E]/50"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`text-xs font-semibold ${
-                isFocused ? "text-[#F472A6]" : "text-[#A9285B]"
-              }`}
-            >
-              구글 지도 링크 및 검색어 설정
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsEditingMapLink(false)}
-              aria-label="지도 링크 편집 닫기"
-              className={`cursor-pointer p-1 rounded-lg ${
-                isFocused
-                  ? "text-[#C9C1B5] hover:text-white"
-                  : "text-[#6E685F] hover:text-[#1E1D1B]"
-              }`}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label
-                htmlFor={`map-url-${stage.id}`}
-                className={`block text-[11px] mb-1 ${
-                  isFocused ? "text-[#C9C1B5]" : "text-[#5E584F]"
-                }`}
-              >
-                직접 구글 지도 URL 붙여넣기 (선택)
-              </label>
-              <input
-                id={`map-url-${stage.id}`}
-                type="url"
-                value={stage.customMapUrl || ""}
-                onChange={(e) =>
-                  onUpdateStage(stage.id, { customMapUrl: e.target.value })
-                }
-                placeholder="https://maps.app.goo.gl/..."
-                className={`w-full border rounded-xl px-3 py-1.5 text-xs outline-none ${
-                  isFocused
-                    ? "bg-[#1E1D1B] border-[#3F3B36] focus:border-[#EC5A92] text-[#FBF8F2]"
-                    : "bg-[#FBF8F2] border-[#DED6C6] focus:border-[#D9467E] text-[#1E1D1B]"
-                }`}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor={`map-query-${stage.id}`}
-                className={`block text-[11px] mb-1 ${
-                  isFocused ? "text-[#C9C1B5]" : "text-[#5E584F]"
-                }`}
-              >
-                자동 검색 키워드 (지역명 + 매장명)
-              </label>
-              <div className="flex items-center gap-1.5">
-                <input
-                  id={`map-query-${stage.id}`}
-                  type="text"
-                  value={stage.mapSearchQuery}
-                  onChange={(e) =>
-                    onUpdateStage(stage.id, { mapSearchQuery: e.target.value })
+      {/* Expandable Google Maps Link / Search Keyword Editor with Spring-Down Motion */}
+      <AnimatePresence initial={false}>
+        {isEditingMapLink && (
+          <motion.div
+            key="map-link-editor"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, height: 0, y: -10 }
+            }
+            animate={
+              prefersReducedMotion
+                ? { opacity: 1 }
+                : { opacity: 1, height: "auto", y: 0 }
+            }
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, height: 0, y: -8 }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0.01 }
+                : {
+                    height: { type: "spring", stiffness: 400, damping: 26, mass: 0.8 },
+                    y: { type: "spring", stiffness: 440, damping: 22, mass: 0.75 },
+                    opacity: { duration: 0.16 },
                   }
-                  placeholder="예: 성수동 성수다락"
-                  className={`flex-1 border rounded-xl px-3 py-1.5 text-xs outline-none min-w-0 ${
-                    isFocused
-                      ? "bg-[#1E1D1B] border-[#3F3B36] focus:border-[#9CC5AA] text-[#FBF8F2]"
-                      : "bg-[#FBF8F2] border-[#DED6C6] focus:border-[#3D7051] text-[#1E1D1B]"
+            }
+            style={{ overflow: "hidden" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className={`mt-3 p-3.5 border rounded-2xl space-y-2.5 ${
+                isFocused
+                  ? "bg-[#2A2825] border-[#EC5A92]/60"
+                  : "bg-[#F4EFE6] border-[#D9467E]/50"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`text-xs font-semibold ${
+                    isFocused ? "text-[#F472A6]" : "text-[#A9285B]"
                   }`}
-                />
-                {stage.customMapUrl && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateStage(stage.id, {
-                        customMapUrl: "",
-                        mapSearchQuery: stage.placeName,
-                      })
-                    }
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] whitespace-nowrap cursor-pointer ${
-                      isFocused
-                        ? "bg-[#383531] text-[#FBF8F2]"
-                        : "bg-[#EAE3D5] text-[#1E1D1B]"
+                >
+                  구글 지도 링크 및 검색어 설정
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingMapLink(false)}
+                  aria-label="지도 링크 편집 닫기"
+                  className={`cursor-pointer p-1 rounded-lg ${
+                    isFocused
+                      ? "text-[#C9C1B5] hover:text-white"
+                      : "text-[#6E685F] hover:text-[#1E1D1B]"
+                  }`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label
+                    htmlFor={`map-url-${stage.id}`}
+                    className={`block text-[11px] mb-1 ${
+                      isFocused ? "text-[#C9C1B5]" : "text-[#5E584F]"
                     }`}
                   >
-                    초기화
-                  </button>
-                )}
+                    직접 구글 지도 URL 붙여넣기 (선택)
+                  </label>
+                  <input
+                    id={`map-url-${stage.id}`}
+                    type="url"
+                    value={stage.customMapUrl || ""}
+                    onChange={(e) =>
+                      onUpdateStage(stage.id, { customMapUrl: e.target.value })
+                    }
+                    placeholder="https://maps.app.goo.gl/..."
+                    className={`w-full border rounded-xl px-3 py-1.5 text-xs outline-none ${
+                      isFocused
+                        ? "bg-[#1E1D1B] border-[#3F3B36] focus:border-[#EC5A92] text-[#FBF8F2]"
+                        : "bg-[#FBF8F2] border-[#DED6C6] focus:border-[#D9467E] text-[#1E1D1B]"
+                    }`}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor={`map-query-${stage.id}`}
+                    className={`block text-[11px] mb-1 ${
+                      isFocused ? "text-[#C9C1B5]" : "text-[#5E584F]"
+                    }`}
+                  >
+                    자동 검색 키워드 (지역명 + 매장명)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id={`map-query-${stage.id}`}
+                      type="text"
+                      value={stage.mapSearchQuery}
+                      onChange={(e) =>
+                        onUpdateStage(stage.id, { mapSearchQuery: e.target.value })
+                      }
+                      placeholder="예: 성수동 성수다락"
+                      className={`flex-1 border rounded-xl px-3 py-1.5 text-xs outline-none min-w-0 ${
+                        isFocused
+                          ? "bg-[#1E1D1B] border-[#3F3B36] focus:border-[#9CC5AA] text-[#FBF8F2]"
+                          : "bg-[#FBF8F2] border-[#DED6C6] focus:border-[#3D7051] text-[#1E1D1B]"
+                      }`}
+                    />
+                    {stage.customMapUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateStage(stage.id, {
+                            customMapUrl: "",
+                            mapSearchQuery: stage.placeName,
+                          })
+                        }
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] whitespace-nowrap cursor-pointer ${
+                          isFocused
+                            ? "bg-[#383531] text-[#FBF8F2]"
+                            : "bg-[#EAE3D5] text-[#1E1D1B]"
+                        }`}
+                      >
+                        초기화
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Pagination Dots Media Viewer */}
       <PaginationDotsViewer

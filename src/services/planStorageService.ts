@@ -14,7 +14,7 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import { db, handleFirestoreError, OperationType } from "../lib/firebase";
+import { auth, db, handleFirestoreError, OperationType } from "../lib/firebase";
 import {
   MeetingFolder,
   PaymentDisplayMode,
@@ -63,30 +63,60 @@ function toMillis(val: unknown): number | undefined {
   return undefined;
 }
 
-export async function ensureUserProfile(user: User): Promise<void> {
-  const path = `users/${user.uid}`;
-  const ref = doc(db, "users", user.uid);
-  const displayName = (user.displayName ?? "").slice(
-    0,
-    BLUEPRINT_LIMITS.MAX_DISPLAY_NAME_LENGTH
-  );
-  const email = (user.email ?? "").slice(0, BLUEPRINT_LIMITS.MAX_EMAIL_LENGTH);
-  const photoURL = (user.photoURL ?? "").slice(
-    0,
-    BLUEPRINT_LIMITS.MAX_PHOTO_URL_LENGTH
-  );
+const ensuredProfileUids = new Set<string>();
+const pendingProfilePromises = new Map<string, Promise<void>>();
 
-  try {
-    const snap = await getDoc(ref);
+export function resetProfileCache(uid?: string): void {
+  if (uid) {
+    ensuredProfileUids.delete(uid);
+    pendingProfilePromises.delete(uid);
+  } else {
+    ensuredProfileUids.clear();
+    pendingProfilePromises.clear();
+  }
+}
+
+export async function ensureUserProfile(user: User): Promise<void> {
+  const existingPromise = pendingProfilePromises.get(user.uid);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const run = async (): Promise<void> => {
+    const path = `users/${user.uid}`;
+    const ref = doc(db, "users", user.uid);
+    const displayName = (user.displayName ?? "").slice(
+      0,
+      BLUEPRINT_LIMITS.MAX_DISPLAY_NAME_LENGTH
+    );
+    const email = (user.email ?? "").slice(0, BLUEPRINT_LIMITS.MAX_EMAIL_LENGTH);
+    const photoURL = (user.photoURL ?? "").slice(
+      0,
+      BLUEPRINT_LIMITS.MAX_PHOTO_URL_LENGTH
+    );
+
+    let snap;
+    try {
+      snap = await getDoc(ref);
+    } catch (error) {
+      ensuredProfileUids.delete(user.uid);
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+
     if (!snap.exists()) {
-      await setDoc(ref, {
-        uid: user.uid,
-        displayName,
-        email,
-        photoURL,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      try {
+        await setDoc(ref, {
+          uid: user.uid,
+          displayName,
+          email,
+          photoURL,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        ensuredProfileUids.delete(user.uid);
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
     } else {
       const data = snap.data();
       if (
@@ -94,17 +124,28 @@ export async function ensureUserProfile(user: User): Promise<void> {
         data.email !== email ||
         data.photoURL !== photoURL
       ) {
-        await updateDoc(ref, {
-          displayName,
-          email,
-          photoURL,
-          updatedAt: serverTimestamp(),
-        });
+        try {
+          await updateDoc(ref, {
+            displayName,
+            email,
+            photoURL,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          ensuredProfileUids.delete(user.uid);
+          handleFirestoreError(error, OperationType.UPDATE, path);
+        }
       }
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
+
+    ensuredProfileUids.add(user.uid);
+  };
+
+  const promise = run().finally(() => {
+    pendingProfilePromises.delete(user.uid);
+  });
+  pendingProfilePromises.set(user.uid, promise);
+  return promise;
 }
 
 export function subscribeUserFolders(
@@ -240,6 +281,10 @@ export async function createMeetingFolder(
   const folderId = createValidDocId("folder");
   const path = `users/${uid}/folders/${folderId}`;
   const clampedSort = Math.max(0, Math.min(10000, Math.round(sortOrder)));
+
+  if (!ensuredProfileUids.has(uid) && auth.currentUser?.uid === uid) {
+    await ensureUserProfile(auth.currentUser);
+  }
 
   try {
     await setDoc(doc(db, "users", uid, "folders", folderId), {

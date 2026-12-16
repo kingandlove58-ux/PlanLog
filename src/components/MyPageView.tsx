@@ -41,10 +41,12 @@ import {
   renameMeetingFolder,
   saveNewPlanToFolder,
 } from "../services/planStorageService";
+import { PersonLineIcon } from "./PersonLineIcon";
 
 interface MyPageViewProps {
   user: User | null;
   authReady: boolean;
+  profileReady: boolean;
   isSigningIn: boolean;
   authError: string | null;
   onGoogleLogin: () => Promise<void>;
@@ -57,6 +59,24 @@ interface MyPageViewProps {
   folders: MeetingFolder[];
   plans: SavedPlanRecord[];
   onLoadSavedPlan: (record: SavedPlanRecord) => void;
+}
+
+function toFriendlyErrorMessage(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (!raw) return fallback;
+  if (raw.includes("Missing or insufficient permissions")) {
+    return "계정 권한 확인 중 문제가 발생했습니다. 새로고침하거나 다시 로그인해 주세요.";
+  }
+  if (raw.includes("Quota exceeded")) {
+    return "일일 데이터베이스 사용량을 초과했습니다. 잠시 후 다시 시도해 주세요.";
+  }
+  if (raw.includes("the client is offline") || raw.includes("Failed to get document")) {
+    return "네트워크 연결을 확인한 뒤 다시 시도해 주세요.";
+  }
+  if (raw.startsWith("{")) {
+    return fallback;
+  }
+  return raw;
 }
 
 function formatKoreanDate(ms?: number): string {
@@ -72,6 +92,7 @@ function formatKoreanDate(ms?: number): string {
 export const MyPageView: React.FC<MyPageViewProps> = ({
   user,
   authReady,
+  profileReady,
   isSigningIn,
   authError,
   onGoogleLogin,
@@ -171,7 +192,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
       flashStatus(`'${trimmed}' 모임 파일을 추가했습니다.`);
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "모임 파일을 추가하지 못했습니다."
+        toFriendlyErrorMessage(err, "모임 파일을 추가하지 못했습니다.")
       );
     } finally {
       setIsBusy(false);
@@ -194,7 +215,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
       flashStatus(`모임 파일 이름을 '${trimmed}'(으)로 수정했습니다.`);
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "이름을 수정하지 못했습니다."
+        toFriendlyErrorMessage(err, "모임 파일 이름을 수정하지 못했습니다.")
       );
     } finally {
       setIsBusy(false);
@@ -218,7 +239,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
       flashStatus(`'${folder.name}' 모임 파일을 삭제했습니다.`);
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "모임 파일을 삭제하지 못했습니다."
+        toFriendlyErrorMessage(err, "모임 파일을 삭제하지 못했습니다.")
       );
     } finally {
       setIsBusy(false);
@@ -248,7 +269,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
       flashStatus("현재 타임라인과 영수증을 모임 파일에 저장했습니다.");
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "일정을 저장하지 못했습니다."
+        toFriendlyErrorMessage(err, "일정을 저장하지 못했습니다.")
       );
     } finally {
       setIsBusy(false);
@@ -270,7 +291,45 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
       flashStatus("불러온 모임 파일 내용을 최신 상태로 덮어썼습니다.");
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "파일을 업데이트하지 못했습니다."
+        toFriendlyErrorMessage(err, "파일을 업데이트하지 못했습니다.")
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleMovePlanToFolder = async (record: SavedPlanRecord, nextFolderId: string) => {
+    if (!user || !nextFolderId || nextFolderId === record.folderId || isBusy) return;
+    setIsBusy(true);
+    setErrorMessage(null);
+    try {
+      await moveSavedPlanToFolder(user.uid, record.id, nextFolderId);
+      const targetName =
+        folders.find((f) => f.id === nextFolderId)?.name || "선택한 모임 파일";
+      flashStatus(`'${targetName}'(으)로 이동했습니다.`);
+    } catch (err) {
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "모임 파일로 이동하지 못했습니다.")
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleDeletePlan = async (recordId: string) => {
+    if (!user || isBusy) return;
+    setIsBusy(true);
+    setErrorMessage(null);
+    try {
+      await deleteSavedPlan(user.uid, recordId);
+      if (activeSavedPlanId === recordId) {
+        onSetActiveSavedPlanId(null);
+      }
+      setConfirmDeletePlanId(null);
+      flashStatus("저장된 일정을 삭제했습니다.");
+    } catch (err) {
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "저장된 일정을 삭제하지 못했습니다.")
       );
     } finally {
       setIsBusy(false);
@@ -332,8 +391,8 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
       ) : !user ? (
         /* Unauthenticated Google Login Gate */
         <div className="ink-contour-card p-6 sm:p-10 text-center max-w-xl mx-auto space-y-5">
-          <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 mx-auto flex items-center justify-center text-2xl">
-            <span aria-hidden="true">👤</span>
+          <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 mx-auto flex items-center justify-center text-[#FBF8F2]">
+            <PersonLineIcon className="w-7 h-7" />
           </div>
           <div className="space-y-2">
             <span className="font-mono-num text-[11px] uppercase tracking-[0.16em] text-[#9CC5AA] block">
@@ -352,7 +411,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
 
           {authError && (
             <p className="text-xs text-[#F9E2EC] bg-[#C6386F]/25 border border-[#EC5A92]/50 rounded-xl px-3.5 py-2.5">
-              {authError}
+              {toFriendlyErrorMessage(authError, "로그인 처리 중 오류가 발생했습니다.")}
             </p>
           )}
 
@@ -389,8 +448,8 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
                   className="w-12 h-12 rounded-2xl object-cover border border-white/20 shrink-0"
                 />
               ) : (
-                <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-xl shrink-0">
-                  <span aria-hidden="true">👤</span>
+                <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-[#FBF8F2] shrink-0">
+                  <PersonLineIcon className="w-6 h-6" />
                 </div>
               )}
               <div className="min-w-0">
@@ -426,15 +485,25 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
             </div>
           </div>
 
+          {!profileReady && !authError && (
+            <div className="bg-[#EFE8DA] border border-[#DED6C6] text-[#5E584F] rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium">
+              계정 및 저장된 모임 파일을 불러오고 있습니다...
+            </div>
+          )}
+
           {statusMessage && (
             <div className="bg-[#E3EDE6] border border-[#3D7051]/40 text-[#2F5940] rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold">
               {statusMessage}
             </div>
           )}
 
-          {errorMessage && (
+          {(errorMessage || authError) && (
             <div className="bg-[#F9E2EC] border border-[#D9467E]/50 text-[#A9285B] rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold">
-              {errorMessage}
+              {errorMessage ||
+                toFriendlyErrorMessage(
+                  authError,
+                  "모임 파일 정보를 불러오는 중 문제가 발생했습니다."
+                )}
             </div>
           )}
 
@@ -498,7 +567,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
                 {activeSavedRecord && (
                   <button
                     type="button"
-                    disabled={isBusy}
+                    disabled={isBusy || !profileReady}
                     onClick={handleOverwriteActivePlan}
                     className="tactile-btn btn-paper px-3.5 h-10 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
@@ -509,7 +578,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
 
                 <button
                   type="button"
-                  disabled={isBusy}
+                  disabled={isBusy || !profileReady}
                   onClick={handleSaveCurrentAsNew}
                   className="tactile-btn btn-pink px-4 h-10 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
@@ -551,7 +620,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
                 />
                 <button
                   type="submit"
-                  disabled={isBusy}
+                  disabled={isBusy || !profileReady}
                   className="tactile-btn btn-ink px-3.5 h-10 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   <FolderPlus className="w-3.5 h-3.5 text-[#EC5A92]" />
@@ -865,18 +934,15 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
                             {folders.length > 1 && (
                               <select
                                 aria-label="다른 모임 파일로 이동"
+                                disabled={isBusy}
                                 value={record.folderId}
                                 onChange={(e) => {
                                   const nextId = e.target.value;
                                   if (nextId && nextId !== record.folderId && user) {
-                                    void moveSavedPlanToFolder(
-                                      user.uid,
-                                      record.id,
-                                      nextId
-                                    );
+                                    void handleMovePlanToFolder(record, nextId);
                                   }
                                 }}
-                                className="h-9 px-2.5 rounded-xl bg-[#FBF8F2] border border-[#D6CCBA] text-[11px] font-semibold text-[#5E584F] outline-none cursor-pointer"
+                                className="h-9 px-2.5 rounded-xl bg-[#FBF8F2] border border-[#D6CCBA] text-[11px] font-semibold text-[#5E584F] outline-none cursor-pointer disabled:opacity-50"
                               >
                                 {folders.map((f) => (
                                   <option key={f.id} value={f.id}>
@@ -908,17 +974,9 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                if (!user) return;
-                                void deleteSavedPlan(user.uid, record.id).then(() => {
-                                  if (activeSavedPlanId === record.id) {
-                                    onSetActiveSavedPlanId(null);
-                                  }
-                                  setConfirmDeletePlanId(null);
-                                  flashStatus("저장된 일정을 삭제했습니다.");
-                                });
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-[#D9467E] text-white font-semibold cursor-pointer"
+                              disabled={isBusy}
+                              onClick={() => void handleDeletePlan(record.id)}
+                              className="px-2.5 py-1 rounded-lg bg-[#D9467E] text-white font-semibold cursor-pointer disabled:opacity-50"
                             >
                               삭제
                             </button>

@@ -1,5 +1,6 @@
 import React from "react";
 import { User } from "firebase/auth";
+import { PersonLineIcon } from "./PersonLineIcon";
 
 interface TopHeaderProps {
   user: User | null;
@@ -74,7 +75,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </a>
         </nav>
 
-        {/* Zone 3: Top-Right My Page Person Emoji Button */}
+        {/* Zone 3: Top-Right My Page Icon Button */}
         <div className="flex items-center shrink-0">
           <button
             type="button"
@@ -89,21 +90,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   : "마이페이지 (로그인)"
             }
             className={`relative tactile-btn w-10 h-10 p-0 flex items-center justify-center cursor-pointer overflow-hidden ${
-              isMyPageOpen ? "btn-ink" : "btn-paper"
+              isMyPageOpen ? "btn-ink text-[#FBF8F2]" : "btn-paper text-[#1E1D1B]"
             }`}
           >
-            {user?.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt="마이페이지"
-                referrerPolicy="no-referrer"
-                className="w-7 h-7 rounded-lg object-cover"
-              />
-            ) : (
-              <span aria-hidden="true" className="text-lg leading-none">
-                👤
-              </span>
-            )}
+            <PersonLineIcon className="w-5 h-5" />
             {user && (
               <span
                 aria-hidden="true"

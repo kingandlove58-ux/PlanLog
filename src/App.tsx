@@ -14,6 +14,7 @@ import { INITIAL_SAMPLE_QUEST } from "./constants/questPresets";
 import { auth, googleProvider } from "./lib/firebase";
 import {
   ensureUserProfile,
+  resetProfileCache,
   subscribeUserFolders,
   subscribeUserPlans,
 } from "./services/planStorageService";
@@ -73,6 +74,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [profileReady, setProfileReady] = useState(false);
   const [folders, setFolders] = useState<MeetingFolder[]>([]);
   const [savedPlans, setSavedPlans] = useState<SavedPlanRecord[]>([]);
   const [activeSavedPlanId, setActiveSavedPlanId] = useState<string | null>(null);
@@ -81,7 +83,10 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
+      setAuthError(null);
+      setProfileReady(false);
       if (!nextUser) {
+        resetProfileCache();
         setFolders([]);
         setSavedPlans([]);
         setActiveSavedPlanId(null);
@@ -91,14 +96,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!authReady || !user?.uid) return;
+    if (!authReady || !user) return;
     let active = true;
     let unsubFolders: (() => void) | undefined;
     let unsubPlans: (() => void) | undefined;
 
+    setProfileReady(false);
+    setAuthError(null);
+
     void ensureUserProfile(user)
       .then(() => {
         if (!active) return;
+        setProfileReady(true);
+        setAuthError(null);
         unsubFolders = subscribeUserFolders(user.uid, setFolders, (err) => {
           if (active) setAuthError(err.message);
         });
@@ -108,6 +118,7 @@ export default function App() {
       })
       .catch((err) => {
         if (active) {
+          setProfileReady(false);
           setAuthError(
             err instanceof Error ? err.message : "프로필 동기화에 실패했습니다."
           );
@@ -355,7 +366,14 @@ export default function App() {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (!msg.includes("popup-closed-by-user")) {
+      if (msg.includes("popup-blocked")) {
+        setAuthError(
+          "브라우저에서 로그인 팝업이 차단되었습니다. 팝업을 허용한 뒤 다시 시도해 주세요."
+        );
+      } else if (
+        !msg.includes("popup-closed-by-user") &&
+        !msg.includes("cancelled-popup-request")
+      ) {
         setAuthError("구글 로그인 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.");
       }
     } finally {
@@ -364,7 +382,13 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    await signOut(auth);
+    try {
+      setAuthError(null);
+      resetProfileCache();
+      await signOut(auth);
+    } catch {
+      setAuthError("로그아웃 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+    }
   };
 
   const handleNavigateSection = (sectionId: string) => {
@@ -408,6 +432,7 @@ export default function App() {
           <MyPageView
             user={user}
             authReady={authReady}
+            profileReady={profileReady}
             isSigningIn={isSigningIn}
             authError={authError}
             onGoogleLogin={handleGoogleLogin}

@@ -86,7 +86,7 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId) && existing().uid == request.auth.uid;
+      allow get: if isOwner(userId) && isValidId(userId) && (resource == null || existing().uid == request.auth.uid);
       allow list: if false;
       allow create: if isOwner(userId)
         && isValidId(userId)
@@ -104,7 +104,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /folders/{folderId} {
-        allow get: if isOwner(userId) && isValidId(folderId) && existing().ownerId == request.auth.uid;
+        allow get: if isOwner(userId) && isValidId(folderId) && (resource == null || existing().ownerId == request.auth.uid);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
         allow create: if isOwner(userId)
           && isValidId(folderId)
@@ -123,11 +123,11 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sortOrder', 'updatedAt']);
         allow delete: if isOwner(userId)
           && isValidId(folderId)
-          && existing().ownerId == request.auth.uid;
+          && (resource == null || existing().ownerId == request.auth.uid);
       }
 
       match /plans/{planId} {
-        allow get: if isOwner(userId) && isValidId(planId) && existing().ownerId == request.auth.uid;
+        allow get: if isOwner(userId) && isValidId(planId) && (resource == null || existing().ownerId == request.auth.uid);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
         allow create: if isOwner(userId)
           && isValidId(planId)
@@ -162,7 +162,7 @@ service cloud.firestore {
           );
         allow delete: if isOwner(userId)
           && isValidId(planId)
-          && existing().ownerId == request.auth.uid;
+          && (resource == null || existing().ownerId == request.auth.uid);
       }
     }
   }
