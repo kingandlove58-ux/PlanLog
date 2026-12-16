@@ -13,6 +13,7 @@ export interface StageMediaItem {
 
 export type TravelMode = "walking" | "transit" | "driving";
 export type SplitMode = "equal" | "custom";
+export type MapProvider = "naver" | "kakao" | "google";
 
 export interface QuestStage {
   id: string;
@@ -25,6 +26,7 @@ export interface QuestStage {
   travelFromPrev: string;
   mapSearchQuery: string;
   customMapUrl?: string;
+  mapProvider?: MapProvider;
   customRouteUrl?: string;
   travelMode?: TravelMode;
   participants: number;

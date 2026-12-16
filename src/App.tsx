@@ -180,7 +180,7 @@ export default function App() {
     [currentGrandTotal, plan.partySize]
   );
 
-  const maxMemberSlots = useMemo(
+  const requiredMemberSlots = useMemo(
     () =>
       Math.max(
         plan.partySize,
@@ -189,6 +189,18 @@ export default function App() {
         )
       ),
     [plan.partySize, plan.stages]
+  );
+
+  const maxMemberSlots = useMemo(
+    () =>
+      Math.min(
+        30,
+        Math.max(
+          requiredMemberSlots,
+          Array.isArray(plan.memberNames) ? plan.memberNames.length : 0
+        )
+      ),
+    [requiredMemberSlots, plan.memberNames]
   );
 
   const rawMemberNames = useMemo(() => {
@@ -206,7 +218,22 @@ export default function App() {
   const handleChangePartySize = (nextSize: number) => {
     setPlan((prev) => {
       const prevNames = Array.isArray(prev.memberNames) ? prev.memberNames : [];
-      const resizedNames = Array.from({ length: nextSize }, (_, idx) =>
+      const stageRequiredSlots = Math.max(
+        nextSize,
+        ...prev.stages.map((s) => {
+          const effectiveParticipants =
+            s.participants === prev.partySize ? nextSize : s.participants;
+          return Math.max(effectiveParticipants, (s.paidByMemberIndex ?? 0) + 1);
+        })
+      );
+      let targetLen = Math.max(stageRequiredSlots, prevNames.length);
+      while (
+        targetLen > stageRequiredSlots &&
+        !(prevNames[targetLen - 1] ?? "").trim()
+      ) {
+        targetLen--;
+      }
+      const resizedNames = Array.from({ length: targetLen }, (_, idx) =>
         typeof prevNames[idx] === "string" ? prevNames[idx] : ""
       );
       return {
@@ -258,15 +285,49 @@ export default function App() {
 
   const handleUpdateMemberName = (index: number, name: string) => {
     setPlan((prev) => {
-      const maxSlot = Math.max(
-        prev.partySize,
-        ...prev.stages.map((s) => Math.max(s.participants, (s.paidByMemberIndex ?? 0) + 1))
+      const maxSlot = Math.min(
+        30,
+        Math.max(
+          prev.partySize,
+          ...prev.stages.map((s) => Math.max(s.participants, (s.paidByMemberIndex ?? 0) + 1)),
+          Array.isArray(prev.memberNames) ? prev.memberNames.length : 0,
+          index + 1
+        )
       );
       const prevNames = Array.isArray(prev.memberNames) ? prev.memberNames : [];
       const next = Array.from({ length: maxSlot }, (_, idx) =>
         typeof prevNames[idx] === "string" ? prevNames[idx] : ""
       );
       next[index] = name;
+      return { ...prev, memberNames: next };
+    });
+  };
+
+  const handleAddExtraMember = () => {
+    setPlan((prev) => {
+      const currentMax = Math.max(
+        prev.partySize,
+        ...prev.stages.map((s) => Math.max(s.participants, (s.paidByMemberIndex ?? 0) + 1)),
+        Array.isArray(prev.memberNames) ? prev.memberNames.length : 0
+      );
+      if (currentMax >= 30) return prev;
+      const prevNames = Array.isArray(prev.memberNames) ? prev.memberNames : [];
+      const next = Array.from({ length: currentMax + 1 }, (_, idx) =>
+        typeof prevNames[idx] === "string" ? prevNames[idx] : ""
+      );
+      return { ...prev, memberNames: next };
+    });
+  };
+
+  const handleRemoveExtraMember = (index: number) => {
+    setPlan((prev) => {
+      const reqSlots = Math.max(
+        prev.partySize,
+        ...prev.stages.map((s) => Math.max(s.participants, (s.paidByMemberIndex ?? 0) + 1))
+      );
+      const prevNames = Array.isArray(prev.memberNames) ? prev.memberNames : [];
+      if (index < reqSlots || index >= prevNames.length) return prev;
+      const next = prevNames.filter((_, idx) => idx !== index);
       return { ...prev, memberNames: next };
     });
   };
@@ -454,9 +515,12 @@ export default function App() {
                 setPlan((prev) => ({ ...prev, questTitle }))
               }
               partySize={plan.partySize}
+              requiredMemberSlots={requiredMemberSlots}
               memberNames={rawMemberNames}
               onChangePartySize={handleChangePartySize}
               onUpdateMemberName={handleUpdateMemberName}
+              onAddExtraMember={handleAddExtraMember}
+              onRemoveExtraMember={handleRemoveExtraMember}
               hasMixedHeadcount={hasMixedHeadcount}
               onSyncAllParticipants={handleSyncAllParticipants}
               paymentMode={paymentMode}
@@ -481,7 +545,10 @@ export default function App() {
                   focusedStageId={focusedStageId}
                   onFocusStage={setFocusedStageId}
                   paymentMode={paymentMode}
+                  basePartySize={plan.partySize}
                   memberNames={memberNames}
+                  rawMemberNames={rawMemberNames}
+                  onUpdateMemberName={handleUpdateMemberName}
                   onUpdateStage={handleUpdateStage}
                   onMoveStage={handleMoveStage}
                   onRemoveStage={handleRemoveStage}

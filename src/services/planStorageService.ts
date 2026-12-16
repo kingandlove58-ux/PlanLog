@@ -224,6 +224,10 @@ export function subscribeUserPlans(
             typeof st?.customMapUrl === "string" && st.customMapUrl
               ? st.customMapUrl
               : undefined,
+          mapProvider:
+            st?.mapProvider === "kakao" || st?.mapProvider === "google"
+              ? st.mapProvider
+              : "naver",
           customRouteUrl:
             typeof st?.customRouteUrl === "string" && st.customRouteUrl
               ? st.customRouteUrl
@@ -404,6 +408,10 @@ function buildSanitizedPlanPayload(
       travelFromPrev: (st.travelFromPrev || "").slice(0, 120),
       mapSearchQuery: (st.mapSearchQuery || "").slice(0, 120),
       customMapUrl: (st.customMapUrl || "").slice(0, 500),
+      mapProvider:
+        st.mapProvider === "kakao" || st.mapProvider === "google"
+          ? st.mapProvider
+          : "naver",
       customRouteUrl: (st.customRouteUrl || "").slice(0, 500),
       travelMode:
         st.travelMode === "transit" || st.travelMode === "driving"

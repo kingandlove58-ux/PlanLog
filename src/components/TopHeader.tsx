@@ -32,49 +32,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           Planlog
         </a>
 
-        {/* Zone 2: Single-Line Navigation Links */}
-        <nav
-          aria-label="주요 섹션 이동"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5E584F]"
-        >
-          <a
-            href="#setup"
-            onClick={(e) => {
-              if (isMyPageOpen) {
-                e.preventDefault();
-                onNavigateSection("setup");
-              }
-            }}
-            className="hover:text-[#1E1D1B] transition-colors whitespace-nowrap shrink-0 py-1"
-          >
-            인원·예산 설정
-          </a>
-          <a
-            href="#timeline"
-            onClick={(e) => {
-              if (isMyPageOpen) {
-                e.preventDefault();
-                onNavigateSection("timeline");
-              }
-            }}
-            className="hover:text-[#1E1D1B] transition-colors whitespace-nowrap shrink-0 py-1"
-          >
-            동선 타임라인
-          </a>
-          <a
-            href="#receipt"
-            onClick={(e) => {
-              if (isMyPageOpen) {
-                e.preventDefault();
-                onNavigateSection("receipt");
-              }
-            }}
-            className="hover:text-[#1E1D1B] transition-colors whitespace-nowrap shrink-0 py-1"
-          >
-            정산 영수증
-          </a>
-        </nav>
-
         {/* Zone 3: Top-Right My Page Icon Button */}
         <div className="flex items-center shrink-0">
           <button

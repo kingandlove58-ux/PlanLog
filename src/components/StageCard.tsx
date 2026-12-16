@@ -8,8 +8,11 @@ import {
   Wallet,
   Link2,
   X,
+  Pencil,
+  Check,
 } from "lucide-react";
 import {
+  MapProvider,
   PLACE_CATEGORIES,
   PaymentDisplayMode,
   QuestStage,
@@ -29,13 +32,22 @@ import { SpringNumberStepper } from "./SpringNumberStepper";
 import { GooMediaMenu } from "./GooMediaMenu";
 import { PaginationDotsViewer } from "./PaginationDotsViewer";
 
+const MAP_PROVIDER_OPTIONS: { value: MapProvider; label: string; placeholder: string }[] = [
+  { value: "naver", label: "네이버 지도", placeholder: "https://naver.me/... 또는 https://map.naver.com/..." },
+  { value: "kakao", label: "카카오맵", placeholder: "https://kko.to/... 또는 https://map.kakao.com/..." },
+  { value: "google", label: "구글 맵", placeholder: "https://maps.app.goo.gl/..." },
+];
+
 interface StageCardProps {
   stage: QuestStage;
   index: number;
   totalCount: number;
   isFocused: boolean;
   paymentMode: PaymentDisplayMode;
+  basePartySize: number;
   memberNames: string[];
+  rawMemberNames: string[];
+  onUpdateMemberName: (index: number, name: string) => void;
   onFocus: () => void;
   onUpdateStage: (id: string, patch: Partial<QuestStage>) => void;
   onMoveStage: (index: number, direction: -1 | 1) => void;
@@ -50,7 +62,10 @@ export const StageCard: React.FC<StageCardProps> = ({
   totalCount,
   isFocused,
   paymentMode,
+  basePartySize,
   memberNames,
+  rawMemberNames,
+  onUpdateMemberName,
   onFocus,
   onUpdateStage,
   onMoveStage,
@@ -61,6 +76,7 @@ export const StageCard: React.FC<StageCardProps> = ({
   const [isEditingMapLink, setIsEditingMapLink] = useState(false);
   const [isEditingPrice, setIsEditingPrice] = useState(false);
   const [selectedMemberIdx, setSelectedMemberIdx] = useState(0);
+  const [editingMemberIdx, setEditingMemberIdx] = useState<number | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
   const stageNumber = String(index + 1).padStart(2, "0");
@@ -122,15 +138,29 @@ export const StageCard: React.FC<StageCardProps> = ({
   };
 
   const handleSwitchSplitMode = (nextMode: "custom" | "equal") => {
+    const currentMode = isCustomSplit ? "custom" : "equal";
+    if (nextMode === currentMode) return;
+
     if (nextMode === "custom") {
+      const savedPrices = Array.isArray(stage.memberPrices) ? stage.memberPrices : [];
+      const hasSavedCustomPrices = savedPrices.some((v) => Number(v) > 0);
+      const restoredPrices = hasSavedCustomPrices
+        ? Array.from({ length: Math.max(1, stage.participants) }, (_, idx) =>
+            Math.max(0, Number(savedPrices[idx]) || 0)
+          )
+        : memberAmounts;
+      const nextTotal = restoredPrices.reduce((sum, v) => sum + v, 0);
       onUpdateStage(stage.id, {
         splitMode: "custom",
-        memberPrices: memberAmounts,
+        memberPrices: restoredPrices,
+        pricePerPerson: Math.round(nextTotal / Math.max(1, stage.participants)),
       });
     } else {
+      const savedPrices = Array.isArray(stage.memberPrices) ? stage.memberPrices : [];
       onUpdateStage(stage.id, {
         splitMode: "equal",
         pricePerPerson: avgPerPerson,
+        memberPrices: isCustomSplit ? memberAmounts : savedPrices,
       });
     }
   };
@@ -140,10 +170,15 @@ export const StageCard: React.FC<StageCardProps> = ({
     stage.paidByMemberIndex ?? 0
   );
   const mediaItems = stage.mediaItems ?? [];
+  const activeMapProvider: MapProvider = stage.mapProvider ?? "naver";
+  const activeMapOption =
+    MAP_PROVIDER_OPTIONS.find((opt) => opt.value === activeMapProvider) ??
+    MAP_PROVIDER_OPTIONS[0];
   const hasCustomUrl = Boolean(stage.customMapUrl && isValidHttpUrl(stage.customMapUrl));
   const resolvedMapUrl = buildMapSearchUrl(
     stage.mapSearchQuery || stage.placeName,
-    stage.customMapUrl
+    stage.customMapUrl,
+    activeMapProvider
   );
 
   const handlePlaceNameChange = (nextPlaceName: string) => {
@@ -374,7 +409,7 @@ export const StageCard: React.FC<StageCardProps> = ({
           </div>
         </div>
 
-        {/* Right Action Spot: Google Maps Link + Map Link Editor + (+) Goo Media Trigger */}
+        {/* Right Action Spot: Map Shortcut + Map Link Editor + (+) Goo Media Trigger */}
         <div className="flex items-center gap-2 shrink-0 sm:pt-0.5">
           <a
             href={resolvedMapUrl}
@@ -390,7 +425,7 @@ export const StageCard: React.FC<StageCardProps> = ({
                 isFocused ? "text-[#EC5A92]" : "text-[#3D7051]"
               }`}
             />
-            <span>{hasCustomUrl ? "지정 링크" : "구글 맵"}</span>
+            <span>{hasCustomUrl ? "지정 링크" : activeMapOption.label}</span>
           </a>
 
           <button
@@ -400,7 +435,7 @@ export const StageCard: React.FC<StageCardProps> = ({
               setIsEditingMapLink((prev) => !prev);
             }}
             aria-expanded={isEditingMapLink}
-            title="구글 지도 링크 또는 검색어 변경"
+            title="지도 종류 및 링크 · 검색어 변경"
             className={`tactile-btn px-2.5 h-11 text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer border-1.5 ${
               isEditingMapLink || hasCustomUrl
                 ? isFocused
@@ -424,7 +459,7 @@ export const StageCard: React.FC<StageCardProps> = ({
         </div>
       </div>
 
-      {/* Expandable Google Maps Link / Search Keyword Editor with Spring-Down Motion */}
+      {/* Expandable Map Provider / Link / Search Keyword Editor with Spring-Down Motion */}
       <AnimatePresence initial={false}>
         {isEditingMapLink && (
           <motion.div
@@ -457,7 +492,7 @@ export const StageCard: React.FC<StageCardProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className={`mt-3 p-3.5 border rounded-2xl space-y-2.5 ${
+              className={`mt-3 p-3.5 border rounded-2xl space-y-3 ${
                 isFocused
                   ? "bg-[#2A2825] border-[#EC5A92]/60"
                   : "bg-[#F4EFE6] border-[#D9467E]/50"
@@ -469,7 +504,7 @@ export const StageCard: React.FC<StageCardProps> = ({
                     isFocused ? "text-[#F472A6]" : "text-[#A9285B]"
                   }`}
                 >
-                  구글 지도 링크 및 검색어 설정
+                  지도 바로가기 및 검색어 설정
                 </span>
                 <button
                   type="button"
@@ -484,6 +519,58 @@ export const StageCard: React.FC<StageCardProps> = ({
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`text-[11px] font-medium ${
+                    isFocused ? "text-[#C9C1B5]" : "text-[#5E584F]"
+                  }`}
+                >
+                  바로가기 지도:
+                </span>
+                <LayoutGroup id={`map-provider-group-${stage.id}`}>
+                  <div className="inline-flex flex-nowrap items-center gap-1.5">
+                    {MAP_PROVIDER_OPTIONS.map((opt) => {
+                      const selected = activeMapProvider === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() =>
+                            onUpdateStage(stage.id, { mapProvider: opt.value })
+                          }
+                          className={`relative px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                            selected
+                              ? isFocused
+                                ? "border-[#EC5A92] text-[#1E1D1B]"
+                                : "border-[#1E1D1B] text-[#FBF8F2]"
+                              : isFocused
+                                ? "border-[#3F3B36] bg-[#1E1D1B] text-[#C9C1B5] hover:text-white"
+                                : "border-[#DED6C6] bg-[#FBF8F2] text-[#5E584F] hover:text-[#1E1D1B]"
+                          }`}
+                        >
+                          {selected && (
+                            <motion.span
+                              layoutId={`map-provider-spring-pill-${stage.id}`}
+                              transition={
+                                prefersReducedMotion
+                                  ? { duration: 0.01 }
+                                  : { type: "spring", stiffness: 500, damping: 28, mass: 0.75 }
+                              }
+                              className={`absolute inset-0 rounded-[7px] ${
+                                isFocused ? "bg-[#EC5A92]" : "bg-[#1E1D1B]"
+                              }`}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="relative z-10">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </LayoutGroup>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label
@@ -492,7 +579,7 @@ export const StageCard: React.FC<StageCardProps> = ({
                       isFocused ? "text-[#C9C1B5]" : "text-[#5E584F]"
                     }`}
                   >
-                    직접 구글 지도 URL 붙여넣기 (선택)
+                    직접 지도 URL 붙여넣기 (선택)
                   </label>
                   <input
                     id={`map-url-${stage.id}`}
@@ -501,7 +588,7 @@ export const StageCard: React.FC<StageCardProps> = ({
                     onChange={(e) =>
                       onUpdateStage(stage.id, { customMapUrl: e.target.value })
                     }
-                    placeholder="https://maps.app.goo.gl/..."
+                    placeholder={activeMapOption.placeholder}
                     className={`w-full border rounded-xl px-3 py-1.5 text-xs outline-none ${
                       isFocused
                         ? "bg-[#1E1D1B] border-[#3F3B36] focus:border-[#EC5A92] text-[#FBF8F2]"
@@ -790,22 +877,90 @@ export const StageCard: React.FC<StageCardProps> = ({
           </div>
         </div>
 
-        {/* Clickable Per-Member Amount Chips when in custom mode */}
+        {/* Clickable Per-Member Amount Chips (only added members can be renamed inline) */}
         {isCustomSplit && participatingMembers.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             {participatingMembers.map((name, idx) => {
               const isSelected = idx === safeSelectedMemberIdx;
+              const isAddedMember = idx >= basePartySize;
+              const isEditingName = isAddedMember && editingMemberIdx === idx;
               const amt = memberAmounts[idx] ?? 0;
+
+              if (!isAddedMember) {
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedMemberIdx(idx);
+                      setIsEditingPrice(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-medium border cursor-pointer transition-colors whitespace-nowrap ${
+                      isSelected
+                        ? isFocused
+                          ? "border-[#EC5A92] bg-[#EC5A92]/20 text-[#F472A6]"
+                          : "border-[#D9467E] bg-[#F9E2EC] text-[#A9285B]"
+                        : isFocused
+                          ? "border-[#3F3B36] bg-[#2A2825] text-[#C9C1B5] hover:text-white"
+                          : "border-[#DED6C6] bg-[#F4EFE6] text-[#5E584F] hover:text-[#1E1D1B]"
+                    }`}
+                  >
+                    {name} · {formatKRW(amt)}
+                  </button>
+                );
+              }
+
+              if (isEditingName) {
+                return (
+                  <div
+                    key={idx}
+                    onClick={(e) => e.stopPropagation()}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border ${
+                      isFocused
+                        ? "border-[#EC5A92] bg-[#2A2825] text-[#FBF8F2]"
+                        : "border-[#D9467E] bg-[#FBF8F2] text-[#1E1D1B]"
+                    }`}
+                  >
+                    <input
+                      type="text"
+                      value={rawMemberNames[idx] ?? ""}
+                      maxLength={12}
+                      autoFocus
+                      onChange={(e) => onUpdateMemberName(idx, e.target.value)}
+                      onBlur={() => setEditingMemberIdx(null)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === "Escape") {
+                          setEditingMemberIdx(null);
+                        }
+                      }}
+                      placeholder={`멤버 ${idx + 1}`}
+                      aria-label={`추가 인원 ${idx + 1}번 이름 수정`}
+                      className={`w-20 bg-transparent text-[11px] font-medium outline-none ${
+                        isFocused
+                          ? "text-[#FBF8F2] placeholder:text-white/40"
+                          : "text-[#1E1D1B] placeholder:text-[#877F73]"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setEditingMemberIdx(null);
+                      }}
+                      aria-label="멤버 이름 수정 완료"
+                      className="text-[#3D7051] hover:text-[#EC5A92] cursor-pointer p-0.5"
+                    >
+                      <Check className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              }
+
               return (
-                <button
+                <div
                   key={idx}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedMemberIdx(idx);
-                    setIsEditingPrice(false);
-                  }}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-medium border cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center rounded-xl text-[11px] font-medium border transition-colors whitespace-nowrap ${
                     isSelected
                       ? isFocused
                         ? "border-[#EC5A92] bg-[#EC5A92]/20 text-[#F472A6]"
@@ -815,8 +970,39 @@ export const StageCard: React.FC<StageCardProps> = ({
                         : "border-[#DED6C6] bg-[#F4EFE6] text-[#5E584F] hover:text-[#1E1D1B]"
                   }`}
                 >
-                  {name} · {formatKRW(amt)}
-                </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedMemberIdx(idx);
+                      setIsEditingPrice(false);
+                    }}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedMemberIdx(idx);
+                      setEditingMemberIdx(idx);
+                    }}
+                    className="pl-2.5 pr-1.5 py-1 cursor-pointer"
+                  >
+                    {name} · {formatKRW(amt)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedMemberIdx(idx);
+                      setIsEditingPrice(false);
+                      setEditingMemberIdx(idx);
+                    }}
+                    aria-label={`${name} 이름 수정`}
+                    title="이름 수정"
+                    className={`pr-2 pl-0.5 py-1 cursor-pointer opacity-70 hover:opacity-100 ${
+                      isFocused ? "hover:text-white" : "hover:text-[#1E1D1B]"
+                    }`}
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                  </button>
+                </div>
               );
             })}
           </div>

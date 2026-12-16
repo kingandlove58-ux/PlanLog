@@ -1,5 +1,6 @@
 import LZString from "lz-string";
 import {
+  MapProvider,
   PLACE_CATEGORIES,
   PaymentDisplayMode,
   PlaceCategory,
@@ -63,12 +64,29 @@ export function isValidHttpUrl(value?: string): boolean {
   }
 }
 
-export function buildMapSearchUrl(query: string, customMapUrl?: string): string {
+export function buildMapSearchUrl(
+  query: string,
+  customMapUrl?: string,
+  mapProvider: MapProvider = "naver"
+): string {
   if (customMapUrl && isValidHttpUrl(customMapUrl)) {
     return customMapUrl.trim();
   }
   const clean = query.trim() || "서울";
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clean)}`;
+  if (mapProvider === "kakao") {
+    return `https://map.kakao.com/link/search/${encodeURIComponent(clean)}`;
+  }
+  if (mapProvider === "google") {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clean)}`;
+  }
+  return `https://map.naver.com/p/search/${encodeURIComponent(clean)}`;
+}
+
+export function buildNaverDirectionsUrl(customRouteUrl?: string): string {
+  if (customRouteUrl && isValidHttpUrl(customRouteUrl)) {
+    return customRouteUrl.trim();
+  }
+  return "https://map.naver.com/p/directions/-/-/-/transit";
 }
 
 export function buildMapLegDirectionsUrl(
@@ -196,10 +214,15 @@ export function encodeQuestToHash(plan: QuestPlan): string {
       m: st.recommendedMenu,
       c: st.pricePerPerson,
       sm: st.splitMode,
-      mp: st.splitMode === "custom" ? st.memberPrices : undefined,
+      mp:
+        st.splitMode === "custom" ||
+        (Array.isArray(st.memberPrices) && st.memberPrices.some((v) => v > 0))
+          ? st.memberPrices
+          : undefined,
       r: st.travelFromPrev,
       q: st.mapSearchQuery,
       u: st.customMapUrl || undefined,
+      mpv: st.mapProvider || undefined,
       ru: st.customRouteUrl || undefined,
       tm: st.travelMode || undefined,
       k: st.participants,
@@ -233,6 +256,7 @@ export function decodeQuestFromHash(hash: string): QuestPlan | null {
         r?: string;
         q?: string;
         u?: string;
+        mpv?: string;
         ru?: string;
         tm?: string;
         k?: number;
@@ -258,6 +282,8 @@ export function decodeQuestFromHash(hash: string): QuestPlan | null {
         travelFromPrev: typeof st.r === "string" ? st.r : "",
         mapSearchQuery: typeof st.q === "string" && st.q.trim() ? st.q : st.n || "서울",
         customMapUrl: typeof st.u === "string" && st.u.trim() ? st.u.trim() : undefined,
+        mapProvider:
+          st.mpv === "kakao" || st.mpv === "google" ? st.mpv : "naver",
         customRouteUrl: typeof st.ru === "string" && st.ru.trim() ? st.ru.trim() : undefined,
         travelMode:
           st.tm === "transit" || st.tm === "driving" ? st.tm : "walking",
@@ -305,9 +331,16 @@ export function formatKakaoNotice(plan: QuestPlan, shareUrl: string): string {
           hasMultiplePayers ? ` · 결제: ${payerLabel}` : ""
         })`,
         stage.travelFromPrev.trim() ? `  · 이동: ${stage.travelFromPrev}` : null,
+        stage.customRouteUrl && isValidHttpUrl(stage.customRouteUrl)
+          ? `  · 경로: ${stage.customRouteUrl.trim()}`
+          : null,
         `  · 카테고리: [${category}]`,
         budgetText,
-        `  · 위치: ${buildMapSearchUrl(stage.mapSearchQuery || placeLabel, stage.customMapUrl)}`,
+        `  · 위치: ${buildMapSearchUrl(
+          stage.mapSearchQuery || placeLabel,
+          stage.customMapUrl,
+          stage.mapProvider ?? "naver"
+        )}`,
       ]
         .filter(Boolean)
         .join("\n");
@@ -336,9 +369,20 @@ export function formatKakaoNotice(plan: QuestPlan, shareUrl: string): string {
         ].join("\n")
       : null;
 
+  const baseMemberLine = `참여 인원(${plan.partySize}명): ${memberNames
+    .slice(0, plan.partySize)
+    .join(", ")}`;
+  const extraMemberLine =
+    memberNames.length > plan.partySize
+      ? `중간 합류(${memberNames.length - plan.partySize}명): ${memberNames
+          .slice(plan.partySize)
+          .join(", ")}`
+      : null;
+
   return [
     `[모임 일정] ${plan.questTitle.trim() || "모임 일정"}`,
-    `참여 인원(${plan.partySize}명): ${memberNames.slice(0, plan.partySize).join(", ")}`,
+    baseMemberLine,
+    extraMemberLine,
     `--------------------------------`,
     stageLines,
     `--------------------------------`,
