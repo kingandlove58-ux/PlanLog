@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   User,
   getRedirectResult,
@@ -128,6 +128,8 @@ export default function App() {
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() =>
     shouldShowOnboardingGuide()
   );
+  const handleOpenGuide = useCallback(() => setIsGuideOpen(true), []);
+  const handleCloseGuide = useCallback(() => setIsGuideOpen(false), []);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -568,7 +570,7 @@ export default function App() {
             folders={folders}
             plans={savedPlans}
             onLoadSavedPlan={handleLoadSavedPlan}
-            onOpenGuide={() => setIsGuideOpen(true)}
+            onOpenGuide={handleOpenGuide}
           />
         ) : (
           <>
@@ -637,7 +639,7 @@ export default function App() {
 
       <OnboardingGuideModal
         isOpen={isGuideOpen}
-        onClose={() => setIsGuideOpen(false)}
+        onClose={handleCloseGuide}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 const GUIDE_NEVER_KEY = "planlog_guide_never_v1";
@@ -161,6 +162,7 @@ const AnnotatedScreenshot: React.FC<AnnotatedScreenshotProps> = ({
 
   useLayoutEffect(() => {
     measureLayout();
+    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => measureLayout());
     if (leftColRef.current) ro.observe(leftColRef.current);
     if (shotBoxRef.current) ro.observe(shotBoxRef.current);
@@ -305,6 +307,8 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
   const dotsRef = useRef<HTMLDivElement | null>(null);
   const actRef = useRef<HTMLSpanElement | null>(null);
   const goRef = useRef<((idx: number) => void) | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -332,6 +336,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
 
     const reduceMotion =
       typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const S = (x: number, k = 400, c = 30): SpringState => ({
@@ -450,7 +455,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
       } else if (e.key === "ArrowLeft") {
         goRef.current?.(cur - 1);
       } else if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -461,7 +466,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
       window.removeEventListener("keydown", onKeyDown);
       goRef.current = null;
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -528,7 +533,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
     goRef.current?.(activePage + 1);
   };
 
-  return (
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
@@ -890,4 +895,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return modalContent;
+  return createPortal(modalContent, document.body);
 };
