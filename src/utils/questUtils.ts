@@ -451,7 +451,7 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 
 export function saveReceiptDataUrl(
   dataUrl: string,
-  filename = `planlog-receipt-${Date.now()}.png`
+  filename = `planlog-receipt-${Date.now()}.jpg`
 ): boolean {
   try {
     const blob = dataUrlToBlob(dataUrl);
@@ -475,8 +475,8 @@ export async function shareReceiptDataUrl(
   }
   try {
     const blob = dataUrlToBlob(dataUrl);
-    const file = new File([blob], `planlog-receipt-${Date.now()}.png`, {
-      type: "image/png",
+    const file = new File([blob], `planlog-receipt-${Date.now()}.jpg`, {
+      type: "image/jpeg",
     });
     if (navigator.canShare && !navigator.canShare({ files: [file] })) {
       return "unsupported";
@@ -494,10 +494,10 @@ export async function shareReceiptDataUrl(
   }
 }
 
-export function downloadGuildReceiptPng(
+export function renderGuildReceiptJpg(
   plan: QuestPlan,
   paymentMode: PaymentDisplayMode
-): ReceiptImageResult {
+): { ok: boolean; dataUrl?: string; title?: string } {
   try {
     const stages = Array.isArray(plan.stages) ? plan.stages : [];
     const width = 760;
@@ -644,13 +644,32 @@ export function downloadGuildReceiptPng(
       });
     }
 
-    const dataUrl = canvas.toDataURL("image/png");
-    if (!dataUrl || !dataUrl.startsWith("data:image/png")) {
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
+    if (!dataUrl || !dataUrl.startsWith("data:image/jpeg")) {
       return { ok: false };
     }
 
+    return { ok: true, dataUrl, title: safeTitle };
+  } catch (err) {
+    console.error("Receipt JPG render failed:", err);
+    return { ok: false };
+  }
+}
+
+export function downloadGuildReceiptJpg(
+  plan: QuestPlan,
+  paymentMode: PaymentDisplayMode
+): ReceiptImageResult {
+  try {
+    const rendered = renderGuildReceiptJpg(plan, paymentMode);
+    if (!rendered.ok || !rendered.dataUrl) {
+      return { ok: false };
+    }
+
+    const dataUrl = rendered.dataUrl;
+    const safeTitle = rendered.title || "모임 정산 영수증";
     const blob = dataUrlToBlob(dataUrl);
-    const filename = `planlog-receipt-${Date.now()}.png`;
+    const filename = `planlog-receipt-${Date.now()}.jpg`;
     const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
     const isInAppBrowser =
       /KAKAOTALK|Instagram|NAVER|FBAN|FBAV|FB_IAB|Line|DaumApps|Whale|Everytime|Threads|Twitter|GSA|;\s*wv\)|WebView/i.test(
@@ -661,42 +680,38 @@ export function downloadGuildReceiptPng(
       (typeof navigator !== "undefined" &&
         navigator.platform === "MacIntel" &&
         navigator.maxTouchPoints > 1);
-    const isMobile =
-      isIOS ||
-      /Android|webOS|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|SamsungBrowser/i.test(
-        ua
-      );
 
     if (isIOS && typeof navigator !== "undefined" && typeof File !== "undefined") {
       try {
-        const file = new File([blob], filename, { type: "image/png" });
+        const file = new File([blob], filename, { type: "image/jpeg" });
         if (navigator.canShare?.({ files: [file] })) {
           void navigator
             .share({
               files: [file],
               title: safeTitle,
             })
-            .catch(() => {
-              // User can still save from the preview sheet below
+            .catch((err) => {
+              if (err instanceof Error && err.name === "AbortError") return;
+              triggerBlobDownload(blob, filename);
             });
-          return { ok: true, dataUrl, method: "preview" };
+          return { ok: true, dataUrl, method: "share" };
         }
       } catch {
-        // Fall through to preview sheet
+        // Fall through to anchor download
       }
     }
 
-    if (!isInAppBrowser && !isIOS) {
-      triggerBlobDownload(blob, filename);
-    }
+    triggerBlobDownload(blob, filename);
 
-    if (isMobile || isInAppBrowser) {
+    if (isInAppBrowser) {
       return { ok: true, dataUrl, method: "preview" };
     }
 
     return { ok: true, dataUrl, method: "download" };
   } catch (err) {
-    console.error("Receipt PNG export failed:", err);
+    console.error("Receipt JPG export failed:", err);
     return { ok: false };
   }
 }
+
+export const downloadGuildReceiptPng = downloadGuildReceiptJpg;

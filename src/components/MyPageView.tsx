@@ -25,12 +25,12 @@ import {
 } from "../types/quest";
 import {
   computeSettlementTransfers,
-  downloadGuildReceiptPng,
   encodeQuestToHash,
   formatKakaoNotice,
   formatKRW,
   getStageAveragePerPerson,
   getStageTotal,
+  renderGuildReceiptJpg,
 } from "../utils/questUtils";
 import {
   BLUEPRINT_LIMITS,
@@ -1013,7 +1013,7 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
                             <span className="font-mono-num text-xs font-bold text-[#3D7051]">
                               저장된 영수증 상세
                             </span>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => void handleCopySavedNotice(record)}
@@ -1029,24 +1029,20 @@ export const MyPageView: React.FC<MyPageViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const res = downloadGuildReceiptPng(
+                                  const rendered = renderGuildReceiptJpg(
                                     planObj,
                                     record.paymentMode
                                   );
-                                  if (!res.ok) {
+                                  if (!rendered.ok || !rendered.dataUrl) {
                                     setErrorMessage("영수증 이미지 생성에 실패했습니다.");
                                     return;
                                   }
-                                  if (res.method === "preview" && res.dataUrl) {
-                                    setPreviewReceiptUrl(res.dataUrl);
-                                  } else {
-                                    setStatusMessage("영수증 이미지를 저장했습니다.");
-                                  }
+                                  setPreviewReceiptUrl(rendered.dataUrl);
                                 }}
                                 className="tactile-btn btn-ink px-3 h-8 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                               >
                                 <Download className="w-3 h-3 text-[#EC5A92]" />
-                                <span>PNG 저장</span>
+                                <span>이미지 저장</span>
                               </button>
                             </div>
                           </div>

@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { Check, Download, FolderOpen, Receipt, ArrowRight } from "lucide-react";
+import { Download, FolderOpen, Receipt, ArrowRight } from "lucide-react";
 import { PaymentDisplayMode, QuestPlan } from "../types/quest";
 import {
   computeSettlementTransfers,
-  downloadGuildReceiptPng,
   formatKRW,
   getStageAveragePerPerson,
   getStageTotal,
+  renderGuildReceiptJpg,
 } from "../utils/questUtils";
 import { OdometerNumber } from "./OdometerNumber";
 import { ReceiptPreviewModal } from "./ReceiptPreviewModal";
@@ -26,26 +26,18 @@ export const GuildReceipt: React.FC<GuildReceiptProps> = ({
   onOpenSaveToMyPage,
 }) => {
   const [activeTab, setActiveTab] = useState<"summary" | "settlement">("summary");
-  const [saveState, setSaveState] = useState<"idle" | "saved" | "error">("idle");
+  const [saveState, setSaveState] = useState<"idle" | "error">("idle");
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
-  const [lastReceiptDataUrl, setLastReceiptDataUrl] = useState<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
-  const handleSaveReceiptImage = () => {
-    const result = downloadGuildReceiptPng(plan, paymentMode);
-    if (!result.ok) {
+  const handleOpenReceiptPreview = () => {
+    const rendered = renderGuildReceiptJpg(plan, paymentMode);
+    if (!rendered.ok || !rendered.dataUrl) {
       setSaveState("error");
       window.setTimeout(() => setSaveState("idle"), 2400);
       return;
     }
-    if (result.dataUrl) {
-      setLastReceiptDataUrl(result.dataUrl);
-    }
-    if (result.method === "preview" && result.dataUrl) {
-      setPreviewImageUrl(result.dataUrl);
-    }
-    setSaveState("saved");
-    window.setTimeout(() => setSaveState("idle"), 3500);
+    setPreviewImageUrl(rendered.dataUrl);
   };
 
   const grandTotal = plan.stages.reduce(
@@ -301,19 +293,14 @@ export const GuildReceipt: React.FC<GuildReceiptProps> = ({
           )}
         </div>
 
-        {/* Receipt Image Download & Logged-in Folder Save Actions */}
+        {/* Receipt Image Preview/Save & Logged-in Folder Save Actions */}
         <div className="mt-5 space-y-2">
           <button
             type="button"
-            onClick={handleSaveReceiptImage}
+            onClick={handleOpenReceiptPreview}
             className="tactile-btn btn-ink w-full h-11 px-4 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
           >
-            {saveState === "saved" ? (
-              <>
-                <Check className="w-4 h-4 text-[#9CC5AA]" />
-                <span>영수증 이미지 저장 완료</span>
-              </>
-            ) : saveState === "error" ? (
+            {saveState === "error" ? (
               <span>이미지 생성에 실패했습니다. 다시 시도해 주세요</span>
             ) : (
               <>
@@ -322,16 +309,6 @@ export const GuildReceipt: React.FC<GuildReceiptProps> = ({
               </>
             )}
           </button>
-
-          {saveState === "saved" && lastReceiptDataUrl && !previewImageUrl && (
-            <button
-              type="button"
-              onClick={() => setPreviewImageUrl(lastReceiptDataUrl)}
-              className="w-full py-1 text-[11px] font-medium text-[#5E584F] hover:text-[#1E1D1B] underline underline-offset-2 cursor-pointer"
-            >
-              파일이 저장되지 않았다면 눌러서 이미지로 직접 저장하기
-            </button>
-          )}
 
           {canSaveToFolder && onOpenSaveToMyPage && (
             <button

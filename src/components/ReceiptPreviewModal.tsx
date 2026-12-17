@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Download, Share2, X } from "lucide-react";
 import { saveReceiptDataUrl, shareReceiptDataUrl } from "../utils/questUtils";
 
@@ -15,18 +15,17 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  if (!imageUrl) return null;
+  useEffect(() => {
+    setFeedback(null);
+  }, [imageUrl]);
 
-  const canShare =
-    typeof navigator !== "undefined" &&
-    typeof navigator.share === "function" &&
-    typeof File !== "undefined";
+  if (!imageUrl) return null;
 
   const handleDownload = () => {
     const ok = saveReceiptDataUrl(imageUrl);
     setFeedback(
       ok
-        ? "다운로드를 시작했습니다. 저장이 안 되면 위 이미지를 길게 눌러 저장해 주세요."
+        ? "JPG 이미지 저장을 시작했습니다. 저장이 안 되면 위 이미지를 길게 눌러 저장해 주세요."
         : "위 이미지를 길게 눌러 사진첩에 저장해 주세요."
     );
   };
@@ -34,9 +33,11 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
   const handleShare = async () => {
     const status = await shareReceiptDataUrl(imageUrl, title);
     if (status === "shared") {
-      setFeedback("공유·저장 메뉴가 열렸습니다.");
+      setFeedback("이미지 공유 메뉴가 열렸습니다.");
     } else if (status === "unsupported" || status === "failed") {
-      setFeedback("이 브라우저에서는 위 이미지를 길게 눌러 사진첩에 저장해 주세요.");
+      setFeedback(
+        "현재 브라우저에서는 이미지 직접 공유가 제한됩니다. '이미지 저장하기'를 누르거나 이미지를 길게 눌러 저장해 주세요."
+      );
     }
   };
 
@@ -55,10 +56,10 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-sm sm:text-base font-bold text-[#1E1D1B]">
-              영수증 이미지 저장
+              영수증 이미지 미리보기
             </h3>
             <p className="text-[11px] sm:text-xs text-[#5E584F] mt-0.5 leading-snug">
-              아래 이미지를 길게 눌러 사진첩에 저장하거나 버튼으로 저장하세요.
+              영수증을 확인한 뒤 이미지를 공유하거나 저장하세요.
             </p>
           </div>
           <button
@@ -85,24 +86,22 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {canShare && (
-            <button
-              type="button"
-              onClick={() => void handleShare()}
-              className="tactile-btn btn-pink flex-1 min-w-[130px] h-10 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>사진첩 / 공유 저장</span>
-            </button>
-          )}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="tactile-btn btn-pink h-10 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>이미지 공유하기</span>
+          </button>
           <button
             type="button"
             onClick={handleDownload}
-            className="tactile-btn btn-ink flex-1 min-w-[130px] h-10 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="tactile-btn btn-ink h-10 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-[#EC5A92]" />
-            <span>PNG 파일 저장</span>
+            <span>이미지 저장하기</span>
           </button>
         </div>
       </div>
